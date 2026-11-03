@@ -1,0 +1,44 @@
+import { supabase } from '../lib/supabase'
+import type { Profile } from '../types'
+
+export async function getProfile(userId: string) {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+  if (error) throw error
+  return data as Profile | null
+}
+export async function saveProfile(userId: string, username: string, displayName: string) {
+  const clean = username.trim().toLowerCase()
+  if (!/^[a-z0-9_]{3,24}$/.test(clean)) throw new Error('Username must be 3–24 characters: letters, numbers, and underscores only.')
+  const { data, error } = await supabase.from('profiles').insert({ id: userId, username: clean, display_name: displayName.trim() || clean }).select().single()
+  if (error) {
+    if (error.code === '23505') throw new Error('That username is already taken. Try another one.')
+    throw error
+  }
+  return data as Profile
+}
+export async function searchProfiles(query: string, currentUserId: string) {
+  const term = query.trim().replace(/[,%()]/g, '')
+  if (term.length < 2) return []
+  const { data, error } = await supabase.from('profiles').select('*').neq('id', currentUserId)
+    .or(`username.ilike.%${term}%,display_name.ilike.%${term}%`).order('username').limit(20)
+  if (error) throw error
+  return (data ?? []) as Profile[]
+}
+export async function updateProfile(userId: string, values: Pick<Profile,'display_name'|'bio'>) {
+  const { data, error } = await supabase.from('profiles').update(values).eq('id', userId).select().single()
+  if (error) throw error
+  return data as Profile
+}
+export async function uploadAvatar(userId: string, file: File) {
+  const allowed = ['image/jpeg','image/png','image/webp','image/avif']
+  if (!allowed.includes(file.type)) throw new Error('Choose a JPG, PNG, WebP, or AVIF image.')
+  if (file.size > 5 * 1024 * 1024) throw new Error('Avatar must be smaller than 5 MB.')
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`
+  const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' })
+  if (uploadError) throw uploadError
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+  const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', userId)
+  if (updateError) throw updateError
+  return data.publicUrl
+}

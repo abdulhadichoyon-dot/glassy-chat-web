@@ -1,0 +1,21 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowRight, Check, MessageCircle } from 'lucide-react'
+import { useAuth } from './AuthProvider'
+import { saveProfile } from '../../services/profile.service'
+
+export function UsernameSetup() {
+  const { user, refreshProfile } = useAuth()
+  const [username, setUsername] = useState('')
+  const [displayName, setDisplayName] = useState(user?.user_metadata?.full_name || user?.user_metadata?.name || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(event: FormEvent) {
+    event.preventDefault(); if (!user) return
+    setBusy(true); setError('')
+    try { await saveProfile(user.id, username, displayName); await refreshProfile() }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not save your profile. Try again.') }
+    finally { setBusy(false) }
+  }
+  return <main className="setup-shell"><div className="setup-card"><div className="brand-lockup"><div className="brand-mark"><MessageCircle size={20}/></div><span>glassy<span className="brand-light">chat</span></span></div><div className="setup-step">01 <span/> YOUR IDENTITY</div><h1>Make it <em>yours.</em></h1><p className="muted">Choose a username people can find you by. You can change your display name any time.</p><form onSubmit={submit} className="setup-form"><label>Display name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={50} placeholder="How should we call you?" /></label><label>Username<div className="username-input"><span>@</span><input value={username} onChange={e=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,''))} minLength={3} maxLength={24} placeholder="yourname" required /></div><small>3–24 characters · letters, numbers, underscores</small></label>{error && <p className="form-error">{error}</p>}<button className="primary-button" disabled={busy || username.length < 3}>{busy ? 'Saving profile…' : <>Continue <ArrowRight size={17}/></>}</button></form><div className="setup-assurance"><Check size={15}/> Your profile is visible to signed-in Glassy Chat users.</div></div></main>
+}

@@ -1,0 +1,120 @@
+# Glassy Chat
+
+A responsive, dark-glass one-to-one messaging web application built with React, TypeScript, Vite, Tailwind CSS, React Router, and Supabase.
+
+## Current implementation
+
+- Google OAuth through Supabase Auth (PKCE, persistent sessions, URL callback detection).
+- Protected routes and mandatory username/profile onboarding.
+- Profile discovery by username/display name.
+- Private one-to-one conversations created through a database RPC with a unique canonical user pair.
+- Persistent messages, optimistic rendering with stable UUID reconciliation, and Supabase Realtime inserts.
+- Read cursors, conversation list, unread indicators, and message history (latest 100 in active view).
+- Avatar upload with client-side MIME/size validation and owner-folder Storage policies.
+- Profile settings, sign-out, loading/error/empty states, and mobile list-to-chat navigation.
+- RLS on all four application tables; no service-role key in the browser.
+
+This is an MVP foundation. It does not yet implement typing indicators, online presence by peer, attachments, message deletion, push notifications, end-to-end encryption, or full cursor-based history pagination. Do not represent those as implemented.
+
+## Requirements
+
+- Node.js 20.19+ or 22.12+
+- npm
+- A Supabase project
+
+## Local setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key:
+
+   ```env
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   ```
+
+   A publishable key is designed for browser use. Never put a `service_role` or secret key in a `VITE_` variable.
+
+3. Configure Google OAuth in Supabase:
+   - Open **Authentication → Providers → Google** and enable Google.
+   - Create a Google OAuth client in Google Cloud Console.
+   - Add the Google client ID and client secret to the Supabase Google provider settings.
+   - Add the Supabase OAuth callback URL shown in the provider configuration to the Google OAuth client's **Authorized redirect URIs**.
+   - In **Authentication → URL Configuration**, set the Site URL to your deployed origin and add `http://localhost:5173/auth/callback` plus the deployed `/auth/callback` URL to Redirect URLs.
+   - The app uses `signInWithOAuth({ provider: 'google' })` and PKCE. Supabase exchanges the callback code and restores the persistent session.
+
+4. Run the app:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Verify a production build:
+
+   ```bash
+   npm run typecheck
+   npm run build
+   ```
+
+## Supabase database
+
+The connected Supabase project already has the baseline schema and policies applied. The files in `supabase/migrations/` document the baseline, RLS helper hardening, and profile-completion guard. **Do not blindly re-run these SQL files against the already-migrated project**; migration versions are already recorded there.
+
+### Tables
+
+- `profiles`: public-facing identity only; no email or provider tokens.
+- `conversations`: private pair, with canonical `user_low` / `user_high` and a unique pair constraint.
+- `conversation_members`: membership and `last_read_at` cursor.
+- `messages`: message body, sender, conversation and timestamps.
+
+### Security model
+
+- RLS is enabled on `profiles`, `conversations`, `conversation_members`, and `messages`.
+- Authenticated users can discover profile fields, but only update their own profile.
+- Conversation reads require membership.
+- Membership rows are readable only to members; a user may update only their own read cursor.
+- Message inserts require both membership and `sender_id = auth.uid()`; message edits are restricted to the sender.
+- Conversation creation is performed by `public.create_private_conversation(p_target_user_id uuid)`, a narrowly scoped `SECURITY DEFINER` RPC. It derives the caller from `auth.uid()`, canonicalizes the pair, relies on a unique constraint to prevent duplicate pairs, and inserts only those two members. Its `SECURITY DEFINER` status is intentional; the Supabase advisor reports it as a warning because authenticated users must be able to call the RPC. Review its implementation before changing grants.
+- The membership predicate was moved to the non-exposed `app_private` schema so clients cannot call the helper directly. The unused `public.rls_auto_enable()` event-trigger function has client execution revoked. The conversation RPC also rejects callers without a profile row, so the onboarding requirement is enforced at the database boundary.
+- Avatar objects live under `avatars/<auth.uid()>/...`. The bucket is public for image rendering; upload/replace/delete are restricted to the owner's folder. Client validates image type and a 5 MB limit; Storage also enforces those bucket limits.
+
+### Realtime
+
+`public.messages` is in the `supabase_realtime` publication. The active chat subscribes to inserts filtered by conversation ID. The inbox refreshes after message events. The client merges by message UUID so its optimistic row and the Realtime event do not duplicate.
+
+## Deployment
+
+Deploy as a static Vite application (Cloudflare Pages, Vercel, Netlify, or any static host):
+
+- Build command: `npm run build`
+- Output directory: `dist`
+- Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the deployment environment.
+- Configure SPA fallback so unknown paths serve `index.html`.
+- Add the production `/auth/callback` URL to Supabase Auth Redirect URLs and set the production Site URL.
+- Use HTTPS in production.
+
+## Known production hardening work
+
+Before a public launch, add automated integration tests for two distinct authenticated users and negative RLS cases; implement cursor pagination for long histories; replace broad inbox event refresh with authorized per-user Broadcast or a carefully filtered realtime design at scale; add message delivery/read state UX; consider rate limits/abuse controls; add account deletion and avatar cleanup; monitor Supabase security/performance advisors; and conduct a full accessibility and mobile browser pass.
+
+## Repository structure
+
+```text
+src/
+  app/                 Router and route guards
+  components/          Shared UI primitives
+  features/auth/        Auth provider, sign-in, username onboarding
+  features/chat/        Inbox and chat window
+  features/discovery/   Profile search
+  features/profile/     Profile settings and avatar upload
+  lib/                  Supabase client
+  services/             Database and Storage operations
+  styles/               Design system and responsive styles
+  types/                Database and domain types
+  utils/                Formatting helpers
+supabase/migrations/    SQL migration history
+```
