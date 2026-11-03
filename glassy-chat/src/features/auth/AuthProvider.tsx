@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { getProfile } from '../../services/profile.service'
@@ -7,7 +8,7 @@ import type { Profile } from '../../types'
 type AuthContextValue = { session: Session | null; user: User | null; profile: Profile | null; loading: boolean; profileLoading: boolean; refreshProfile: () => Promise<void>; signOut: () => Promise<void> }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -15,16 +16,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let alive = true
+    let authEventSeen = false
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      authEventSeen = true
+      if (!alive) return
+      setSession(nextSession)
+      if (!nextSession) setProfile(null)
+    })
     supabase.auth.getSession().then(({ data, error }) => {
       if (error) console.error('Session restore failed:', error.message)
-      if (alive) { setSession(data.session); setLoading(false) }
+      if (alive) { if (!authEventSeen) setSession(data.session); setLoading(false) }
     }).catch((error: unknown) => {
       console.error('Session restore failed:', error)
       if (alive) setLoading(false)
-    })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      if (!nextSession) setProfile(null)
     })
     return () => { alive = false; listener.subscription.unsubscribe() }
   }, [])

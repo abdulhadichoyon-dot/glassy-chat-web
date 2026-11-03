@@ -25,7 +25,11 @@ export async function searchProfiles(query: string, currentUserId: string) {
   return (data ?? []) as Profile[]
 }
 export async function updateProfile(userId: string, values: Pick<Profile,'display_name'|'bio'>) {
-  const { data, error } = await supabase.from('profiles').update(values).eq('id', userId).select().single()
+  const displayName = values.display_name.trim()
+  const bio = values.bio.trim()
+  if (!displayName || displayName.length > 50) throw new Error('Display name must be between 1 and 50 characters.')
+  if (bio.length > 160) throw new Error('Bio must be 160 characters or fewer.')
+  const { data, error } = await supabase.from('profiles').update({ display_name: displayName, bio }).eq('id', userId).select().single()
   if (error) throw error
   return data as Profile
 }
@@ -33,7 +37,8 @@ export async function uploadAvatar(userId: string, file: File) {
   const allowed = ['image/jpeg','image/png','image/webp','image/avif']
   if (!allowed.includes(file.type)) throw new Error('Choose a JPG, PNG, WebP, or AVIF image.')
   if (file.size > 5 * 1024 * 1024) throw new Error('Avatar must be smaller than 5 MB.')
-  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+  const extByType: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' }
+  const ext = extByType[file.type]
   const path = `${userId}/${crypto.randomUUID()}.${ext}`
   const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' })
   if (uploadError) throw uploadError
