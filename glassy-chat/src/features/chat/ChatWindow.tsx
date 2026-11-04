@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { ArrowLeft, CheckCheck, Send } from 'lucide-react'
+import type { FormEvent, KeyboardEvent } from 'react'
+import { ArrowLeft, Check, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { getMessages, markConversationRead, sendMessage } from '../../services/chat.service'
 import { useAuth } from '../auth/AuthProvider'
 import { Avatar } from '../../components/Avatar'
 import { formatTime } from '../../utils/format'
 import type { Message, Profile } from '../../types'
+
+function sameDay(first: string, second: string) {
+  return new Date(first).toDateString() === new Date(second).toDateString()
+}
 
 export function ChatWindow({ conversationId, peer, onBack }: { conversationId: string; peer: Profile; onBack: () => void }) {
   const { user } = useAuth()
@@ -16,49 +20,186 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
+  const composerRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     let alive = true
-    setLoading(true); setMessages([]); setError('')
-    getMessages(conversationId).then((rows) => {
-      if (!alive) return
-      // Preserve any Realtime inserts received while the initial history request was in flight.
-      setMessages((current) => {
-        const merged = new Map<string, Message>(rows.map((message): [string, Message] => [message.id, message]))
-        current.forEach((message) => merged.set(message.id, message))
-        return [...merged.values()].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    setLoading(true)
+    setMessages([])
+    setError('')
+
+    getMessages(conversationId)
+      .then((rows) => {
+        if (!alive) return
+        // Keep Realtime inserts received while the initial history request was in flight.
+        setMessages((current) => {
+          const merged = new Map<string, Message>(rows.map((message): [string, Message] => [message.id, message]))
+          current.forEach((message) => merged.set(message.id, message))
+          return [...merged.values()].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        })
       })
-    }).catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : 'Could not load messages.') }).finally(() => { if (alive) setLoading(false) })
-    if (user) markConversationRead(conversationId, user.id).catch((e: unknown) => console.error('Read receipt update failed:', e))
+      .catch((cause: unknown) => {
+        if (alive) setError(cause instanceof Error ? cause.message : 'Could not load messages.')
+      })
+      .finally(() => { if (alive) setLoading(false) })
+
+    if (user) {
+      markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read receipt update failed:', cause))
+    }
+
     const channel = supabase.channel(`chat:${conversationId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, (payload) => {
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${conversationId}`,
+      }, (payload) => {
         const incoming = payload.new as Message
-        setMessages((current) => current.some((m) => m.id === incoming.id) ? current : [...current, incoming])
-        if (user && incoming.sender_id !== user.id) markConversationRead(conversationId, user.id).catch((e: unknown) => console.error('Read receipt update failed:', e))
-      }).subscribe((status) => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setError('Live connection interrupted. Messages may take a moment to sync.') })
-    return () => { alive = false; void supabase.removeChannel(channel) }
+        setMessages((current) => current.some((message) => message.id === incoming.id) ? current : [...current, incoming])
+        if (user && incoming.sender_id !== user.id) {
+          markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read receipt update failed:', cause))
+        }
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Live connection interrupted. Messages may take a moment to sync.')
+        }
+      })
+
+    return () => {
+      alive = false
+      void supabase.removeChannel(channel)
+    }
   }, [conversationId, user?.id])
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages.length])
+  useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    bottomRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'end' })
+  }, [messages.length])
+
+  function resizeComposer(value: string) {
+    setDraft(value)
+    const field = composerRef.current
+    if (field) {
+      field.style.height = 'auto'
+      field.style.height = `${Math.min(field.scrollHeight, 132)}px`
+    }
+  }
+
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      event.currentTarget.form?.requestSubmit()
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     const content = draft.trim()
     if (!content || !user || sending) return
+
     const id = crypto.randomUUID()
-    const optimistic: Message = { id, conversation_id: conversationId, sender_id: user.id, content, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }
-    setMessages((current) => [...current, optimistic]); setDraft(''); setSending(true); setError('')
+    const now = new Date().toISOString()
+    const optimistic: Message = {
+      id,
+      conversation_id: conversationId,
+      sender_id: user.id,
+      content,
+      created_at: now,
+      updated_at: now,
+    }
+
+    setMessages((current) => [...current, optimistic])
+    setDraft('')
+    if (composerRef.current) composerRef.current.style.height = 'auto'
+    setSending(true)
+    setError('')
+
     try {
       const saved = await sendMessage(conversationId, content, id)
-      setMessages((current) => current.map((m) => m.id === id ? saved : m))
-    } catch (e) {
-      setMessages((current) => current.filter((m) => m.id !== id)); setDraft(content)
-      setError(e instanceof Error ? `Message not sent: ${e.message}` : 'Message not sent. Please try again.')
-    } finally { setSending(false) }
+      setMessages((current) => current.map((message) => message.id === id ? saved : message))
+    } catch (cause) {
+      setMessages((current) => current.filter((message) => message.id !== id))
+      setDraft(content)
+      setError(cause instanceof Error ? `Message not sent: ${cause.message}` : 'Message not sent. Please try again.')
+    } finally {
+      setSending(false)
+      composerRef.current?.focus()
+    }
   }
 
-  return <section className="chat-window"><header className="chat-header"><button className="icon-button mobile-back" onClick={onBack} aria-label="Back to conversations"><ArrowLeft size={19}/></button><Avatar name={peer.display_name || peer.username} url={peer.avatar_url}/><div className="chat-peer"><strong>{peer.display_name || peer.username}</strong><span>@{peer.username}</span></div></header>
-    <div className="message-area"><div className="day-divider"><span>YOUR PRIVATE SPACE</span></div>{loading ? <div className="chat-state">Loading conversation…</div> : messages.length === 0 ? <div className="empty-chat"><div className="empty-chat-icon"><span>✳</span></div><h3>A fresh conversation.</h3><p>Say hello to {peer.display_name || peer.username}. This space is just between you two.</p></div> : <div className="message-list">{messages.map((message,index) => { const mine = message.sender_id === user?.id; const previous = messages[index-1]; const showTime = !previous || new Date(message.created_at).getTime()-new Date(previous.created_at).getTime()>5*60*1000; return <div key={message.id} className={`message-row ${mine?'mine':'theirs'}`}>{showTime && <span className="message-time">{formatTime(message.created_at)}</span>}<div className={`message-bubble ${mine?'mine':'theirs'}`}>{message.content}</div>{mine && <span className="message-status"><CheckCheck size={13}/></span>}</div> })}<div ref={bottomRef}/></div>}{error && <div className="inline-error">{error}</div>}</div>
-    <form className="composer" onSubmit={submit}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Write a message…" maxLength={4000} aria-label="Message"/><span className="composer-count">{draft.length > 3500 ? `${draft.length}/4000` : ''}</span><button className="send-button" type="submit" disabled={!draft.trim() || sending} aria-label="Send message"><Send size={17}/></button></form><div className="composer-footnote">Messages are private between you and {peer.display_name || peer.username}</div>
-  </section>
+  const peerName = peer.display_name || peer.username
+
+  return (
+    <section className="chat-window" aria-label={`Conversation with ${peerName}`}>
+      <header className="chat-header">
+        <button className="icon-button mobile-back" onClick={onBack} aria-label="Back to conversations" type="button">
+          <ArrowLeft size={19} />
+        </button>
+        <Avatar name={peerName} url={peer.avatar_url} size="lg" />
+        <div className="chat-peer">
+          <strong>{peerName}</strong>
+          <span>@{peer.username}</span>
+        </div>
+        <div className="chat-header-note"><span className="header-seal" aria-hidden="true">✳</span><span>PRIVATE<br />CONVERSATION</span></div>
+      </header>
+
+      <div className="message-area" aria-label="Messages">
+        <div className="day-divider"><span>YOUR PRIVATE SPACE</span></div>
+        {loading ? (
+          <div className="message-loading" aria-label="Loading messages">
+            <span className="loading-message received" />
+            <span className="loading-message sent" />
+            <span className="loading-message received short" />
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="empty-chat">
+            <img src="/images/conversation-study.svg" alt="" />
+            <h3>A fresh conversation.</h3>
+            <p>Say hello to {peerName}. This space is just between you two.</p>
+          </div>
+        ) : (
+          <div className="message-list" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
+            {messages.map((message, index) => {
+              const mine = message.sender_id === user?.id
+              const previous = messages[index - 1]
+              const next = messages[index + 1]
+              const timeGap = previous ? new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() : Infinity
+              const nextGap = next ? new Date(next.created_at).getTime() - new Date(message.created_at).getTime() : Infinity
+              const grouped = Boolean(previous && previous.sender_id === message.sender_id && sameDay(previous.created_at, message.created_at) && timeGap <= 5 * 60 * 1000)
+              const lastInGroup = !next || next.sender_id !== message.sender_id || !sameDay(message.created_at, next.created_at) || nextGap > 5 * 60 * 1000
+              const showTime = !grouped
+              return (
+                <div key={message.id} className={`message-row ${mine ? 'mine' : 'theirs'} ${grouped ? 'grouped' : ''}`}>
+                  {showTime && <span className="message-time">{formatTime(message.created_at)}</span>}
+                  <div className={`message-bubble ${mine ? 'mine' : 'theirs'}`}>{message.content}</div>
+                  {mine && lastInGroup && <span className="message-status" title="Sent"><Check size={12} /><span>SENT</span></span>}
+                </div>
+              )
+            })}
+            <div ref={bottomRef} />
+          </div>
+        )}
+        {error && <div className="inline-error" role="alert">{error}</div>}
+      </div>
+
+      <form className="composer" onSubmit={submit}>
+        <textarea
+          ref={composerRef}
+          value={draft}
+          onChange={(event) => resizeComposer(event.target.value)}
+          onKeyDown={handleComposerKeyDown}
+          placeholder="Write a message…"
+          maxLength={4000}
+          rows={1}
+          aria-label="Message"
+        />
+        <span className="composer-count" aria-live="polite">{draft.length > 3500 ? `${draft.length}/4000` : ''}</span>
+        <button className="send-button" type="submit" disabled={!draft.trim() || sending} aria-label="Send message">
+          <Send size={17} />
+        </button>
+      </form>
+      <div className="composer-footnote">Enter to send <span>·</span> Shift + Enter for a new line</div>
+    </section>
+  )
 }

@@ -1,6 +1,12 @@
 # Glassy Chat
 
-A responsive, dark-glass one-to-one messaging web application built with React, TypeScript, Vite, Tailwind CSS, React Router, and Supabase.
+A responsive one-to-one messaging web application with a warm, editorial crimson-and-indigo visual identity, built with React, TypeScript, Vite, Tailwind CSS, React Router, and Supabase.
+
+## Interface direction
+
+The interface uses a matte dark-wine and indigo palette, restrained antique-gold accents, Cormorant Garamond display typography, and DM Sans for application UI. The previous glassmorphism treatment has been removed. Motion is implemented with lightweight CSS and small React interactions; reduced-motion preferences are respected. A locally stored SVG conversation illustration is used in the welcome, discovery, and empty states.
+
+The redesign changes presentation only. It does not add unsupported message features such as attachments, typing indicators, presence, delivery receipts, push notifications, or end-to-end encryption. The only message status shown by the interface is the successful send state returned by the existing insert operation.
 
 ## Current implementation
 

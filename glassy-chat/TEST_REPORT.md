@@ -1,35 +1,39 @@
-# Glassy Chat repair and verification report
+# Glassy Chat — premium UI redesign verification
 
-Date: 2026-11-03
+Date: 2026-11-04
 
-## Repairs applied
+## Implementation completed
 
-- Corrected the React `FormEvent` import to a type-only import for `verbatimModuleSyntax`.
-- Prevented an auth-session initialization race from overwriting a newer Supabase auth event.
-- Fixed the discovery search loading state when the query is cleared or shortened, and clear stale results/errors on failed searches.
-- Merged messages received through Realtime while the initial history request is still loading, avoiding lost incoming messages.
-- Clear the selected conversation's unread badge immediately when it is opened.
-- Validate trimmed display names and bios against the database constraints before updating a profile.
-- Derive avatar file extensions from the validated MIME type rather than the uploaded filename.
-- Implemented the displayed Ctrl/Cmd+K and Escape shortcuts in the dashboard; changed the inbox action label to accurately say it searches people.
-- Removed nonfunctional emoji and message-options controls rather than presenting inert features.
-- Added a clear sign-in configuration state when Supabase environment variables are missing, and replaced the project-specific publishable key in `.env.example` with a placeholder.
+- Replaced the dark glassmorphism appearance with a matte editorial palette built around burgundy, deep crimson, royal indigo, warm charcoal, and restrained antique-gold details.
+- Updated display and interface typography to Cormorant Garamond and DM Sans, respectively.
+- Redesigned the existing Google sign-in page, username onboarding, inbox/sidebar, conversation view, user discovery dialog, profile settings dialog, and empty/loading/error states.
+- Added a locally stored SVG illustration at `public/images/conversation-study.svg` for the welcome, discovery, inbox-empty, and empty-chat states. Avatar rendering now has a fallback when a stored image URL fails.
+- Added responsive mobile conversation navigation, safer composer sizing for multiline messages, Enter/Shift+Enter behavior, message grouping, a sent indicator tied to the existing successful insert response, skeleton states, and lightweight CSS transitions.
+- Added `prefers-reduced-motion` handling and kept the native message-area scroll container; no smooth-scrolling dependency or new animation package was introduced.
 
-## Checks completed
+## Existing functionality and protected files
 
-- TypeScript/TSX syntax transpilation: 16 source files checked, 0 syntax diagnostics.
-- Utility smoke tests: 4 assertions passed (`initials`, empty-name fallback, time formatting, and list-time formatting).
-- Package script sanity check: `dev`, `build`, `typecheck`, and `preview` scripts are present.
-- Supabase schema inspection: all four application tables exist and have RLS enabled; `messages` is included in `supabase_realtime`.
-- Supabase Storage inspection: the `avatars` bucket exists, is public for avatar rendering, and is configured for 5 MB JPG/PNG/WebP/AVIF uploads.
-- Supabase security advisor: one warning remains for the authenticated `create_private_conversation` SECURITY DEFINER RPC. This is an intentional, narrowly scoped operation required by the client to atomically create a private conversation; it must retain its in-function `auth.uid()` and profile checks and must not be granted to `anon` or `PUBLIC`.
+No changes were made to the Supabase authentication provider/context, Supabase client configuration, profile or chat service implementations, database types/schema, SQL migrations, `.env.example`, Vite configuration, or `vercel.json`. Existing environment variable names, Google OAuth redirect, route guards, RPC name, query contracts, realtime subscriptions, avatar storage bucket, and message insert/reconciliation logic remain as they were in the imported project.
 
-## Checks blocked by environment
+## Checks completed during repository integration
 
-- `npm install --no-audit --no-fund` could not complete because npm registry DNS resolution returned `EAI_AGAIN` while fetching `@supabase/supabase-js`.
-- Consequently, dependency-backed `npm run typecheck`, `npm run build`, Vite bundling, and browser/integration tests could not be completed in this environment. The syntax and utility checks above are not substitutes for those checks.
+- `npm run typecheck`: passed (Node.js 22.23.4; TypeScript 5.7.2).
+- `npm run build`: passed (Vite 6.0.5; 1,673 modules transformed).
+- `vercel.json` JSON validation: passed.
+- TypeScript/TSX syntax transpilation: 16 source files checked; 0 syntax diagnostics.
+- CSS parser validation: passed; 260 top-level stylesheet nodes parsed.
+- SVG XML validation: passed.
+- Confirmed no `backdrop-filter`, blur, or glass/frosted-panel CSS remains in the application stylesheet.
+- Confirmed the authentication, data services, Supabase client, database types/migrations, environment example, and Vercel configuration are unchanged from the imported ZIP.
 
-## Required final verification on a network-enabled machine
+## Checks not completed
+
+- There is no lint or test script in the imported `package.json`.
+- Browser-level authentication, live Supabase messaging, route navigation, and device-emulation tests were not completed in this environment. Those require the installed runtime dependencies and a configured Supabase project.
+
+## Repeatable local verification and browser follow-up
+
+From the `glassy-chat/` project directory:
 
 ```bash
 npm install
@@ -38,4 +42,4 @@ npm run build
 npm run dev
 ```
 
-Then test Google OAuth, profile onboarding, user search, private conversation creation, two-user message exchange, unread/read state, avatar upload, and RLS isolation using two separate authenticated test accounts.
+Then verify Google OAuth, username onboarding, profile search, private conversation creation, two-user realtime messaging, read/unread behavior, avatar upload, and layouts at small-phone, tablet, laptop, and desktop widths.

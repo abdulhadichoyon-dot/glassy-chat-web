@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="700" viewBox="0 0 760 700" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">A quiet conversation</title>
+  <desc id="desc">An abstract editorial illustration of two people sharing a thoughtful conversation, framed by burgundy and indigo forms with antique gold details.</desc>
+  <defs>
+    <linearGradient id="field" x1="116" y1="92" x2="657" y2="625" gradientUnits="userSpaceOnUse"><stop stop-color="#63283B"/><stop offset=".56" stop-color="#312747"/><stop offset="1" stop-color="#171D35"/></linearGradient>
+    <linearGradient id="paper" x1="202" y1="189" x2="548" y2="553" gradientUnits="userSpaceOnUse"><stop stop-color="#F1E5D2"/><stop offset="1" stop-color="#C9BBAA"/></linearGradient>
+    <linearGradient id="wine" x1="237" y1="299" x2="438" y2="590" gradientUnits="userSpaceOnUse"><stop stop-color="#9D4056"/><stop offset="1" stop-color="#55233B"/></linearGradient>
+    <linearGradient id="blue" x1="394" y1="251" x2="610" y2="598" gradientUnits="userSpaceOnUse"><stop stop-color="#56527C"/><stop offset="1" stop-color="#272A4B"/></linearGradient>
+    <linearGradient id="gold" x1="170" y1="151" x2="625" y2="564" gradientUnits="userSpaceOnUse"><stop stop-color="#E6C98C"/><stop offset="1" stop-color="#A9804E"/></linearGradient>
+    <filter id="shadow" x="93" y="88" width="610" height="592" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="17"/></filter>
+  </defs>
+  <ellipse cx="383" cy="579" rx="237" ry="35" fill="#080B18" opacity=".45" filter="url(#shadow)"/>
+  <path d="M380 52c175 0 316 141 316 316S555 684 380 684 64 543 64 368 205 52 380 52Z" fill="url(#field)"/>
+  <path d="M380 81c159 0 287 128 287 287S539 655 380 655 93 527 93 368 221 81 380 81Z" stroke="url(#gold)" stroke-opacity=".62" stroke-width="1.3"/>
+  <path d="M111 364c0-148 120-268 268-268" stroke="#F4E5C4" stroke-opacity=".28" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M587 192c64 91 76 211 27 314" stroke="#D8B77D" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M179 220c31-48 84-77 143-77 91 0 165 74 165 165v133c0 84-68 152-152 152H283c-81 0-147-66-147-147V351c0-47 15-92 43-131Z" fill="#121629" opacity=".38"/>
+  <path d="M200 199c0-23 19-42 42-42h277c23 0 42 19 42 42v242c0 23-19 42-42 42H242c-23 0-42-19-42-42V199Z" fill="url(#paper)"/>
+  <path d="M235 238c0-12 10-22 22-22h150c12 0 22 10 22 22v167c0 12-10 22-22 22H257c-12 0-22-10-22-22V238Z" fill="#E7D8C4"/>
+  <path d="M275 343c0-41 33-74 74-74s74 33 74 74v46H275v-46Z" fill="url(#wine)"/>
+  <circle cx="349" cy="259" r="47" fill="#B27A68"/>
+  <path d="M303 255c5-37 26-58 57-58 28 0 46 19 51 46-15-8-25-21-31-34-12 19-35 32-77 46Z" fill="#352334"/>
+  <path d="M465 238h61M465 261h42M465 284h51" stroke="#A58E73" stroke-width="3" stroke-linecap="round"/>
+  <path d="M413 375c0-12 10-22 22-22h76c12 0 22 10 22 22v74c0 12-10 22-22 22h-76c-12 0-22-10-22-22v-74Z" fill="url(#blue)"/>
+  <path d="M432 388h82M432 406h62M432 424h73" stroke="#E6D8C5" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M174 467c0-17 14-31 31-31h115c17 0 31 14 31 31v67c0 17-14 31-31 31H205c-17 0-31-14-31-31v-67Z" fill="url(#wine)"/>
+  <path d="m217 566-19 30 44-30" fill="#7D334A"/>
+  <path d="M198 469h128M198 490h96M198 511h111" stroke="#F0DCC8" stroke-opacity=".78" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="557" cy="182" r="8" fill="#D9B77C"/>
+  <circle cx="171" cy="276" r="5" fill="#E6C98C"/>
+  <circle cx="587" cy="486" r="4" fill="#E6C98C"/>
+  <path d="M146 532c25 33 57 57 96 72M544 128c24 20 44 44 60 72" stroke="#E6C98C" stroke-opacity=".65" stroke-width="1.4" stroke-linecap="round"/>
+</svg>
