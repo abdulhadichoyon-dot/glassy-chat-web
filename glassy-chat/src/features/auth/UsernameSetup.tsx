@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowRight, Check, MessageCircle } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { useAuth } from './AuthProvider'
 import { saveProfile } from '../../services/profile.service'
 
@@ -30,7 +30,7 @@ export function UsernameSetup() {
     <main className="setup-shell">
       <section className="setup-card" aria-labelledby="setup-heading">
         <div className="brand-lockup">
-          <div className="brand-mark"><MessageCircle size={18} strokeWidth={1.8} /></div>
+          <div className="brand-mark"><img src="/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg" alt="" /></div>
           <span>glassy<span className="brand-light">chat</span></span>
         </div>
         <div className="setup-step">01 <span /> YOUR IDENTITY</div>

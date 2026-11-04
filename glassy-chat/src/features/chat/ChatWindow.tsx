@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { ArrowLeft, Check, Send } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } from '../../lib/supabase'
 import { getMessages, markConversationRead, sendMessage } from '../../services/chat.service'
 import { useAuth } from '../auth/AuthProvider'
@@ -203,7 +203,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
         />
         <span className="composer-count" aria-live="polite">{draft.length > 3500 ? `${draft.length}/4000` : ''}</span>
         <button className="send-button" type="submit" disabled={!draft.trim() || sending} aria-label="Send message">
-          <Send size={17} />
+          <img className="iconsax-send" src="/iconsax/iconsax-ai-send-message-a1ddfc1352c0-.svg" alt="" />
         </button>
       </form>
       <div className="composer-footnote">Enter to send <span>·</span> Shift + Enter for a new line</div>

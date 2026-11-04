@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, MessageCircle, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, ShieldCheck } from 'lucide-react'
 import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } from '../../lib/supabase'
 
 export function AuthPage() {
@@ -33,7 +33,7 @@ export function AuthPage() {
       <section className="auth-story" aria-label="Glassy Chat introduction">
         <div className="auth-story-top">
           <div className="brand-lockup">
-            <div className="brand-mark"><MessageCircle size={18} strokeWidth={1.8} /></div>
+            <div className="brand-mark"><img src="/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg" alt="" /></div>
             <span>glassy<span className="brand-light">chat</span></span>
           </div>
           <span className="edition-label">A PRIVATE MESSAGING SPACE</span>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MessageCircle, Plus, Search, Settings2, Wifi, WifiOff } from 'lucide-react'
+import { Plus, Search, Settings2, Wifi, WifiOff } from 'lucide-react'
 import { Avatar } from '../../components/Avatar'
 import { useAuth } from '../auth/AuthProvider'
 import { listChats, markConversationRead, startPrivateConversation } from '../../services/chat.service'
@@ -106,7 +106,7 @@ export function ChatDashboard() {
       <aside className={`sidebar ${activeId ? 'sidebar-hidden-mobile' : ''}`}>
         <div className="sidebar-top">
           <div className="brand-lockup">
-            <div className="brand-mark"><MessageCircle size={17} strokeWidth={1.8} /></div>
+            <div className="brand-mark"><img src="/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg" alt="" /></div>
             <span>glassy<span className="brand-light">chat</span></span>
           </div>
           <button className="icon-button new-chat-button" onClick={() => setSearchOpen(true)} aria-label="Start a new conversation" type="button">
