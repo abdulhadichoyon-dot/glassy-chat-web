@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { ArrowLeft, Check, Send } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } from '../../lib/supabase'
 import { getMessages, markConversationRead, sendMessage } from '../../services/chat.service'
 import { useAuth } from '../auth/AuthProvider'
 import { Avatar } from '../../components/Avatar'
@@ -27,6 +27,13 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
     setLoading(true)
     setMessages([])
     setError('')
+
+    if (!isSupabaseConfigured) {
+      setLoading(false)
+      setError(supabaseConfigurationError ?? 'Supabase configuration is invalid.')
+      return
+    }
+    const supabase = getSupabaseClient()
 
     getMessages(conversationId)
       .then((rows) => {

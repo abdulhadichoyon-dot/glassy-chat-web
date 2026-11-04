@@ -1,12 +1,14 @@
-import { supabase } from '../lib/supabase'
+import { getSupabaseClient } from '../lib/supabase'
 import type { Profile } from '../types'
 
 export async function getProfile(userId: string) {
+  const supabase = getSupabaseClient()
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
   if (error) throw error
   return data as Profile | null
 }
 export async function saveProfile(userId: string, username: string, displayName: string) {
+  const supabase = getSupabaseClient()
   const clean = username.trim().toLowerCase()
   if (!/^[a-z0-9_]{3,24}$/.test(clean)) throw new Error('Username must be 3–24 characters: letters, numbers, and underscores only.')
   const { data, error } = await supabase.from('profiles').insert({ id: userId, username: clean, display_name: displayName.trim() || clean }).select().single()
@@ -17,6 +19,7 @@ export async function saveProfile(userId: string, username: string, displayName:
   return data as Profile
 }
 export async function searchProfiles(query: string, currentUserId: string) {
+  const supabase = getSupabaseClient()
   const term = query.trim().replace(/[,%()]/g, '')
   if (term.length < 2) return []
   const { data, error } = await supabase.from('profiles').select('*').neq('id', currentUserId)
@@ -25,6 +28,7 @@ export async function searchProfiles(query: string, currentUserId: string) {
   return (data ?? []) as Profile[]
 }
 export async function updateProfile(userId: string, values: Pick<Profile,'display_name'|'bio'>) {
+  const supabase = getSupabaseClient()
   const displayName = values.display_name.trim()
   const bio = values.bio.trim()
   if (!displayName || displayName.length > 50) throw new Error('Display name must be between 1 and 50 characters.')
@@ -34,6 +38,7 @@ export async function updateProfile(userId: string, values: Pick<Profile,'displa
   return data as Profile
 }
 export async function uploadAvatar(userId: string, file: File) {
+  const supabase = getSupabaseClient()
   const allowed = ['image/jpeg','image/png','image/webp','image/avif']
   if (!allowed.includes(file.type)) throw new Error('Choose a JPG, PNG, WebP, or AVIF image.')
   if (file.size > 5 * 1024 * 1024) throw new Error('Avatar must be smaller than 5 MB.')

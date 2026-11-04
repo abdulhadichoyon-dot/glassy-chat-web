@@ -7,7 +7,7 @@ import { ChatWindow } from './ChatWindow'
 import { UserSearch } from '../discovery/UserSearch'
 import { SettingsPanel } from '../profile/SettingsPanel'
 import { formatListTime } from '../../utils/format'
-import { supabase } from '../../lib/supabase'
+import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase'
 import type { ChatPreview, Profile } from '../../types'
 
 export function ChatDashboard() {
@@ -37,6 +37,8 @@ export function ChatDashboard() {
   useEffect(() => { void refresh() }, [refresh])
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return
+    const supabase = getSupabaseClient()
     const channel = supabase.channel('glassy-presence').subscribe((status) => {
       setConnected(status === 'SUBSCRIBED')
     })
@@ -45,6 +47,8 @@ export function ChatDashboard() {
 
   useEffect(() => {
     if (!user) return
+    if (!isSupabaseConfigured) return
+    const supabase = getSupabaseClient()
     const channel = supabase.channel(`inbox:${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => void refresh())
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, () => void refresh())

@@ -36,14 +36,9 @@ This is an MVP foundation. It does not yet implement typing indicators, online p
    npm install
    ```
 
-2. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key:
+2. Copy `.env.example` to `.env.local` and set one complete public Supabase pair. For Vite, use `VITE_SUPABASE_URL` with `VITE_SUPABASE_PUBLISHABLE_KEY`. The app also supports the existing deployment pair `NEXT_PUBLIC_SUPABASE_URL` with `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, or `NEXT_PUBLIC_SUPABASE_ANON_KEY` if using the legacy anon key. If both pairs are complete, the Vite pair takes precedence; the app never combines a URL and key from different pairs.
 
-   ```env
-   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-   ```
-
-   A publishable key is designed for browser use. Never put a `service_role` or secret key in a `VITE_` variable.
+   The Vite config maps only those named `NEXT_PUBLIC_SUPABASE_*` values into the browser bundle. These are public browser credentials. Never put `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET`, service-role keys, PostgreSQL credentials, or other server secrets in a `VITE_` or `NEXT_PUBLIC_` variable.
 
 3. Configure Google OAuth in Supabase:
    - Open **Authentication → Providers → Google** and enable Google.
@@ -98,9 +93,9 @@ Deploy as a static Vite application (Cloudflare Pages, Vercel, Netlify, or any s
 
 - Build command: `npm run build`
 - Output directory: `dist`
-- Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the deployment environment.
+- Set one complete public pair: either the Vite `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` pair or the existing `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` pair (with `NEXT_PUBLIC_SUPABASE_ANON_KEY` supported for legacy anon keys). No extra Vercel variable is required when the existing public pair is available.
 - `vercel.json` includes the Vite SPA fallback rewrite so React Router deep links such as `/auth/callback`, `/login`, and `/setup` load on Vercel.
-- In Supabase **Authentication → URL Configuration**, set Site URL to `https://glassy-chat-self.vercel.app` and add `https://glassy-chat-self.vercel.app/auth/callback` to Redirect URLs. Also add `http://localhost:5173/auth/callback` for local development. Keep the Site URL on your stable production domain, not a temporary Vercel preview/deployment URL.
+- In Supabase **Authentication → URL Configuration**, set Site URL to `https://glassy-chat-roan.vercel.app` and add `https://glassy-chat-roan.vercel.app/auth/callback` to Redirect URLs. Also add `http://localhost:5173/auth/callback` for local development. Keep the Site URL on your stable production domain, not a temporary Vercel preview/deployment URL.
 - Use HTTPS in production.
 
 ## Known production hardening work

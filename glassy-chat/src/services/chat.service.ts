@@ -1,7 +1,8 @@
-import { supabase } from '../lib/supabase'
+import { getSupabaseClient } from '../lib/supabase'
 import type { ChatPreview, Conversation, ConversationMember, Message, Profile } from '../types'
 
 export async function listChats(userId: string): Promise<ChatPreview[]> {
+  const supabase = getSupabaseClient()
   const { data: memberships, error: memberError } = await supabase.from('conversation_members').select('*').eq('user_id', userId)
   if (memberError) throw memberError
   const memberRows = (memberships ?? []) as ConversationMember[]
@@ -33,24 +34,28 @@ export async function listChats(userId: string): Promise<ChatPreview[]> {
 }
 
 export async function startPrivateConversation(targetUserId: string) {
+  const supabase = getSupabaseClient()
   const { data, error } = await supabase.rpc('create_private_conversation', { p_target_user_id: targetUserId })
   if (error) throw error
   return data as string
 }
 
 export async function getMessages(conversationId: string) {
+  const supabase = getSupabaseClient()
   const { data, error } = await supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(100)
   if (error) throw error
   return (data ?? []) as Message[]
 }
 
 export async function sendMessage(conversationId: string, content: string, id: string) {
+  const supabase = getSupabaseClient()
   const { data, error } = await supabase.from('messages').insert({ id, conversation_id: conversationId, content: content.trim() }).select().single()
   if (error) throw error
   return data as Message
 }
 
 export async function markConversationRead(conversationId: string, userId: string) {
+  const supabase = getSupabaseClient()
   const { error } = await supabase.from('conversation_members').update({ last_read_at: new Date().toISOString() }).eq('conversation_id', conversationId).eq('user_id', userId)
   if (error) throw error
 }

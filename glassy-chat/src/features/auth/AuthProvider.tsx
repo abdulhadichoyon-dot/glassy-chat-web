@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { supabase } from '../../lib/supabase'
+import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase'
 import { getProfile } from '../../services/profile.service'
 import type { Profile } from '../../types'
 
@@ -15,6 +15,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileLoading, setProfileLoading] = useState(false)
 
   useEffect(() => {
+    if (!isSupabaseConfigured) { setLoading(false); return }
+    const supabase = getSupabaseClient()
     let alive = true
     let authEventSeen = false
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
@@ -46,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(() => ({
     session, user: session?.user ?? null, profile, loading, profileLoading,
     refreshProfile: async () => { if (!session?.user) return; setProfile(await getProfile(session.user.id)) },
-    signOut: async () => { const { error } = await supabase.auth.signOut(); if (error) throw error; setProfile(null) },
+    signOut: async () => { const { error } = await getSupabaseClient().auth.signOut(); if (error) throw error; setProfile(null) },
   }), [session, profile, loading, profileLoading])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

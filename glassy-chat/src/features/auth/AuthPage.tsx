@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import { ArrowUpRight, MessageCircle, ShieldCheck } from 'lucide-react'
-import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } from '../../lib/supabase'
 
 export function AuthPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   async function signIn() {
+    if (!isSupabaseConfigured) {
+      setError(supabaseConfigurationError ?? 'Supabase configuration is invalid.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      const { error: authError } = await supabase.auth.signInWithOAuth({
+      const { error: authError } = await getSupabaseClient().auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       })
@@ -78,7 +82,7 @@ export function AuthPage() {
           </button>
           {!isSupabaseConfigured && (
             <p className="form-error" role="alert">
-              Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your .env.local file, then restart the app.
+              {supabaseConfigurationError}
             </p>
           )}
           {error && <p className="form-error" role="alert">{error}</p>}
