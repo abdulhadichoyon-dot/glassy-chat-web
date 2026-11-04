@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Search, Settings2, Wifi, WifiOff } from 'lucide-react'
+import { ArrowUpRight, Command, MessageCircle, Search, Settings2, Wifi, WifiOff } from 'lucide-react'
 import { Avatar } from '../../components/Avatar'
 import { useAuth } from '../auth/AuthProvider'
 import { listChats, markConversationRead, startPrivateConversation } from '../../services/chat.service'
@@ -9,6 +9,8 @@ import { SettingsPanel } from '../profile/SettingsPanel'
 import { formatListTime } from '../../utils/format'
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase'
 import type { ChatPreview, Profile } from '../../types'
+
+const BRAND_ICON = '/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg'
 
 export function ChatDashboard() {
   const { user, profile } = useAuth()
@@ -46,8 +48,7 @@ export function ChatDashboard() {
   }, [])
 
   useEffect(() => {
-    if (!user) return
-    if (!isSupabaseConfigured) return
+    if (!user || !isSupabaseConfigured) return
     const supabase = getSupabaseClient()
     const channel = supabase.channel(`inbox:${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => void refresh())
@@ -105,29 +106,29 @@ export function ChatDashboard() {
     <main className="app-shell">
       <aside className={`sidebar ${activeId ? 'sidebar-hidden-mobile' : ''}`}>
         <div className="sidebar-top">
-          <div className="brand-lockup">
-            <div className="brand-mark"><img src="/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg" alt="" /></div>
-            <span>glassy<span className="brand-light">chat</span></span>
-          </div>
-          <button className="icon-button new-chat-button" onClick={() => setSearchOpen(true)} aria-label="Start a new conversation" type="button">
-            <Plus size={19} />
+          <a className="brand-lockup" href="/" aria-label="Glassy Chat home">
+            <span className="brand-mark"><img src={BRAND_ICON} alt="" /></span>
+            <span className="brand-word">glassy<span className="brand-light">chat</span></span>
+          </a>
+          <button className="new-chat-button pill-action" onClick={() => setSearchOpen(true)} aria-label="Start a new conversation" type="button">
+            <span className="pill-action-content"><img src="/iconsax/iconsax-ai-add-3c533e560660-.svg" alt="" /><span>New chat</span></span>
           </button>
         </div>
 
         <div className="sidebar-welcome">
-          <span className="eyebrow">YOUR MESSAGES</span>
+          <span className="eyebrow">YOUR PRIVATE INBOX</span>
           <h1>Stay close<span>.</span></h1>
-          <p>A quieter place for good conversations.</p>
+          <p>The good conversations deserve a place of their own.</p>
         </div>
 
         <button className="inbox-search" onClick={() => setSearchOpen(true)} type="button">
-          <Search size={16} />
-          <span>Find people</span>
-          <kbd>⌘ K</kbd>
+          <Search size={17} />
+          <span>Find people or start a chat</span>
+          <kbd><Command size={10} /> K</kbd>
         </button>
 
         <div className="section-heading">
-          <span>CONVERSATIONS</span>
+          <span>RECENT CONVERSATIONS</span>
           <span className="chat-total">{chats.length.toString().padStart(2, '0')}</span>
         </div>
 
@@ -146,7 +147,7 @@ export function ChatDashboard() {
                 type="button"
                 aria-current={activeId === chat.conversation.id ? 'true' : undefined}
               >
-                <Avatar name={peerName} url={chat.peer.avatar_url} />
+                <span className="conversation-avatar-wrap"><Avatar name={peerName} url={chat.peer.avatar_url} /></span>
                 <span className="conversation-copy">
                   <span className="conversation-line">
                     <strong>{peerName}</strong>
@@ -157,30 +158,31 @@ export function ChatDashboard() {
                     {chat.unread > 0 && <i className="unread-count" aria-label={`${chat.unread} unread messages`}>{chat.unread > 9 ? '9+' : chat.unread}</i>}
                   </span>
                 </span>
-                <span className="conversation-accent" aria-hidden="true" />
+                <span className="conversation-arrow" aria-hidden="true"><ArrowUpRight size={14} /></span>
               </button>
             )
           }) : (
             <div className="empty-inbox">
-              <img src="/images/conversation-study.svg" alt="" loading="lazy" />
-              <strong>A little quiet here.</strong>
-              <span>Start a conversation with someone you know.</span>
-              <button onClick={() => setSearchOpen(true)} type="button">Find someone <span aria-hidden="true">↗</span></button>
+              <span className="empty-inbox-icon"><MessageCircle size={23} /></span>
+              <strong>Room for a first hello.</strong>
+              <span>Find someone you know and start a private conversation.</span>
+              <button onClick={() => setSearchOpen(true)} type="button">Find someone <ArrowUpRight size={14} /></button>
             </div>
           )}
         </div>
 
         <div className="sidebar-bottom">
           <div className="connection-state" role="status">
+            <span className={`connection-dot ${connected ? 'online' : ''}`} />
+            <span>{connected ? 'Connected and syncing' : 'Establishing connection'}</span>
             {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
-            <span>{connected ? 'Live connection' : 'Connecting'}</span>
-            <i className={connected ? 'connection-dot online' : 'connection-dot'} />
           </div>
           <button className="account-button" onClick={() => setSettingsOpen(true)} type="button" aria-label={`Open settings for ${ownName}`}>
-            <Avatar name={ownName} url={profile?.avatar_url} />
+            <Avatar name={ownName} url={profile?.avatar_url} size="lg" />
             <span><strong>{ownName}</strong><small>@{profile?.username}</small></span>
             <Settings2 size={17} />
           </button>
+          <div className="sidebar-legal"><span>GLASSY CHAT</span><span>MADE FOR YOUR PEOPLE</span></div>
         </div>
       </aside>
 
@@ -189,18 +191,20 @@ export function ChatDashboard() {
           <ChatWindow key={active.conversation.id} conversationId={active.conversation.id} peer={active.peer} onBack={() => setActiveId(null)} />
         ) : (
           <div className="welcome-panel">
-            <div className="welcome-art-wrap">
-              <img src="/images/conversation-study.svg" alt="An illustration representing a thoughtful conversation" />
-              <span className="artwork-orbit artwork-orbit-one" />
-              <span className="artwork-orbit artwork-orbit-two" />
+            <div className="welcome-composition" aria-hidden="true">
+              <div className="welcome-orbit welcome-orbit-a" />
+              <div className="welcome-orbit welcome-orbit-b" />
+              <div className="welcome-emblem"><img src="/iconsax/iconsax-ai-homepage-13fbca2a4aa2-.svg" alt="" /></div>
+              <span className="welcome-star welcome-star-one">✳</span>
+              <span className="welcome-star welcome-star-two">✦</span>
             </div>
-            <span className="eyebrow">A SPACE THAT'S YOURS</span>
-            <h2>Every connection<br />starts <em>somewhere.</em></h2>
-            <p>Pick up where you left off, or find someone new to talk to. Your conversations are waiting.</p>
-            <button className="primary-button welcome-cta" onClick={() => setSearchOpen(true)} type="button">
-              <Plus size={17} /> Start a conversation
+            <span className="eyebrow">A LITTLE SPACE FOR A LOT THAT MATTERS</span>
+            <h2>Good things<br />are <em>said here.</em></h2>
+            <p>Choose a conversation from your inbox, or make room for a new one. The next good exchange can start with a simple hello.</p>
+            <button className="primary-button pill-action welcome-cta" onClick={() => setSearchOpen(true)} type="button">
+              <span className="pill-action-content"><span>Start a conversation</span><ArrowUpRight size={17} /></span>
             </button>
-            <div className="welcome-foot"><span className="gold-spark" aria-hidden="true">✳</span> Thoughtful conversations. No noise.</div>
+            <div className="welcome-foot"><span className="welcome-foot-rule" /> PRIVATE BY NATURE <span className="welcome-foot-dot">·</span> PERSONAL BY DESIGN <span className="welcome-foot-rule" /></div>
           </div>
         )}
         {error && (

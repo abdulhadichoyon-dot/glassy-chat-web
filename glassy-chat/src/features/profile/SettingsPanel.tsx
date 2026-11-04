@@ -75,9 +75,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <div className="settings-avatar-frame"><Avatar name={displayLabel} url={profile?.avatar_url} size="xl" /></div>
           <strong>{displayLabel}</strong>
           <span className="settings-username">@{profile?.username}</span>
-          <button className="change-photo" onClick={() => fileRef.current?.click()} disabled={busy} type="button">
+          <button className="change-photo pill-action" onClick={() => fileRef.current?.click()} disabled={busy} type="button"><span className="pill-action-content">
             <Camera size={15} /> Change photo
-          </button>
+          </span></button>
           <input ref={fileRef} hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => void avatarChange(event.target.files?.[0])} />
         </div>
 
@@ -86,12 +86,12 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <label>Bio<textarea value={bio} onChange={(event) => setBio(event.target.value)} maxLength={160} rows={3} placeholder="A little about you…" /></label>
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-success" role="status"><Check size={15} />{notice}</p>}
-          <button className="primary-button" disabled={busy} type="submit"><Save size={16} />{busy ? 'Saving…' : 'Save changes'}</button>
+          <button className="primary-button pill-action" disabled={busy} type="submit"><span className="pill-action-content"><Save size={16} />{busy ? 'Saving…' : 'Save changes'}</span></button>
         </form>
 
         <div className="settings-account">
           <div><span>Signed in as</span><strong>{user?.email}</strong></div>
-          <button className="logout-button" onClick={() => void logout()} disabled={logoutBusy} type="button"><LogOut size={16} /> {logoutBusy ? 'Signing out…' : 'Sign out'}</button>
+          <button className="logout-button pill-action" onClick={() => void logout()} disabled={logoutBusy} type="button"><span className="pill-action-content"><LogOut size={16} /> {logoutBusy ? 'Signing out…' : 'Sign out'}</span></button>
         </div>
       </section>
     </div>

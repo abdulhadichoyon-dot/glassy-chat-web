@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Search, UserRound, X } from 'lucide-react'
+import { ArrowUpRight, Search, X } from 'lucide-react'
 import { searchProfiles } from '../../services/profile.service'
 import { Avatar } from '../../components/Avatar'
 import { useAuth } from '../auth/AuthProvider'
@@ -72,7 +72,7 @@ export function UserSearch({ onClose, onStart }: { onClose: () => void; onStart:
             </button>
           )) : (
             <div className="search-empty">
-              <UserRound size={25} />
+              <img className="search-people-icon" src="/iconsax/iconsax-ai-users-b92969ecc876-.svg" alt="" />
               <strong>No people found</strong>
               <span>Try another name or username.</span>
             </div>

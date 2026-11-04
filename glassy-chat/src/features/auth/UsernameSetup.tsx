@@ -31,7 +31,7 @@ export function UsernameSetup() {
       <section className="setup-card" aria-labelledby="setup-heading">
         <div className="brand-lockup">
           <div className="brand-mark"><img src="/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg" alt="" /></div>
-          <span>glassy<span className="brand-light">chat</span></span>
+          <span className="brand-word">glassy<span className="brand-light">chat</span></span>
         </div>
         <div className="setup-step">01 <span /> YOUR IDENTITY</div>
         <h1 id="setup-heading">Make it <em>yours.</em></h1>
@@ -49,9 +49,9 @@ export function UsernameSetup() {
             <small>3–24 characters · letters, numbers, underscores</small>
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="primary-button" disabled={busy || username.length < 3} type="submit">
+          <button className="primary-button pill-action" disabled={busy || username.length < 3} type="submit"><span className="pill-action-content">
             {busy ? 'Saving profile…' : <>Continue <ArrowRight size={17} /></>}
-          </button>
+          </span></button>
         </form>
 
         <div className="setup-assurance"><Check size={15} /> Your profile is visible to signed-in Glassy Chat users.</div>

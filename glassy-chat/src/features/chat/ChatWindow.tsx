@@ -203,7 +203,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
         />
         <span className="composer-count" aria-live="polite">{draft.length > 3500 ? `${draft.length}/4000` : ''}</span>
         <button className="send-button" type="submit" disabled={!draft.trim() || sending} aria-label="Send message">
-          <img className="iconsax-send" src="/iconsax/iconsax-ai-send-message-a1ddfc1352c0-.svg" alt="" />
+          <img src="/iconsax/iconsax-ai-send-message-a1ddfc1352c0-.svg" alt="" />
         </button>
       </form>
       <div className="composer-footnote">Enter to send <span>·</span> Shift + Enter for a new line</div>

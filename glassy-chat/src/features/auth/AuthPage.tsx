@@ -34,7 +34,7 @@ export function AuthPage() {
         <div className="auth-story-top">
           <div className="brand-lockup">
             <div className="brand-mark"><img src="/iconsax/iconsax-ai-commentary-4a1ec5ec3987-.svg" alt="" /></div>
-            <span>glassy<span className="brand-light">chat</span></span>
+            <span className="brand-word">glassy<span className="brand-light">chat</span></span>
           </div>
           <span className="edition-label">A PRIVATE MESSAGING SPACE</span>
         </div>
@@ -71,14 +71,16 @@ export function AuthPage() {
             A thoughtful place for your people. Find someone, begin a conversation, and keep the good things close.
           </p>
           <button
-            className="google-button"
+            className="google-button pill-action"
             onClick={signIn}
             disabled={busy || !isSupabaseConfigured}
             type="button"
           >
-            <span className="google-g" aria-hidden="true">G</span>
-            <span>{busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
-            <ArrowUpRight className="button-arrow" size={17} />
+            <span className="pill-action-content">
+              <span className="google-g" aria-hidden="true">G</span>
+              <span>{busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
+              <ArrowUpRight className="button-arrow" size={17} />
+            </span>
           </button>
           {!isSupabaseConfigured && (
             <p className="form-error" role="alert">
