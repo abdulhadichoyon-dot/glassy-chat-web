@@ -93,8 +93,8 @@ Deploy as a static Vite application (Cloudflare Pages, Vercel, Netlify, or any s
 - Build command: `npm run build`
 - Output directory: `dist`
 - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the deployment environment.
-- Configure SPA fallback so unknown paths serve `index.html`.
-- Add the production `/auth/callback` URL to Supabase Auth Redirect URLs and set the production Site URL.
+- `vercel.json` includes the Vite SPA fallback rewrite so React Router deep links such as `/auth/callback`, `/login`, and `/setup` load on Vercel.
+- In Supabase **Authentication → URL Configuration**, set Site URL to `https://glassy-chat-self.vercel.app` and add `https://glassy-chat-self.vercel.app/auth/callback` to Redirect URLs. Also add `http://localhost:5173/auth/callback` for local development. Keep the Site URL on your stable production domain, not a temporary Vercel preview/deployment URL.
 - Use HTTPS in production.
 
 ## Known production hardening work
