@@ -51,8 +51,9 @@ export function ChatDashboard() {
     if (!user || !isSupabaseConfigured) return
     const supabase = getSupabaseClient()
     const channel = supabase.channel(`inbox:${user.id}`)
+      // `conversations` is not in the supabase_realtime publication, so subscribing
+      // to it never delivers events; message inserts keep the inbox current.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => void refresh())
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, () => void refresh())
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
   }, [user?.id, refresh])

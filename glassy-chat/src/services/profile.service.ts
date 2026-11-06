@@ -11,9 +11,25 @@ export async function saveProfile(userId: string, username: string, displayName:
   const supabase = getSupabaseClient()
   const clean = username.trim().toLowerCase()
   if (!/^[a-z0-9_]{3,24}$/.test(clean)) throw new Error('Username must be 3–24 characters: letters, numbers, and underscores only.')
-  const { data, error } = await supabase.from('profiles').insert({ id: userId, username: clean, display_name: displayName.trim() || clean }).select().single()
+  const name = displayName.trim() || clean
+
+  // If the profile already exists (for example the insert succeeded but the
+  // response was lost), treat onboarding as complete instead of failing on the
+  // primary key and reporting a misleading "username taken" error.
+  const { data: existing, error: existingError } = await supabase.from('profiles').select('id').eq('id', userId).maybeSingle()
+  if (existingError) throw existingError
+  if (existing) {
+    const { data: updated, error: updateError } = await supabase.from('profiles').update({ display_name: name }).eq('id', userId).select().single()
+    if (updateError) throw updateError
+    return updated as Profile
+  }
+
+  const { data, error } = await supabase.from('profiles').insert({ id: userId, username: clean, display_name: name }).select().single()
   if (error) {
-    if (error.code === '23505') throw new Error('That username is already taken. Try another one.')
+    // Only a username conflict is a username problem; other unique violations are not.
+    if (error.code === '23505' && /username/i.test(`${error.message} ${error.details ?? ''}`)) {
+      throw new Error('That username is already taken. Try another one.')
+    }
     throw error
   }
   return data as Profile

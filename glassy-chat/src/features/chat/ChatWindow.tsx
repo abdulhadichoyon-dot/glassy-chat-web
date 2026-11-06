@@ -62,7 +62,12 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
         filter: `conversation_id=eq.${conversationId}`,
       }, (payload) => {
         const incoming = payload.new as Message
-        setMessages((current) => current.some((message) => message.id === incoming.id) ? current : [...current, incoming])
+        setMessages((current) => {
+          if (current.some((message) => message.id === incoming.id)) return current
+          // Live events can arrive out of order; keep the thread sorted by time.
+          return [...current, incoming].sort((a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id.localeCompare(b.id))
+        })
         if (user && incoming.sender_id !== user.id) {
           markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read receipt update failed:', cause))
         }

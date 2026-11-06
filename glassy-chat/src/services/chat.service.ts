@@ -8,29 +8,49 @@ export async function listChats(userId: string): Promise<ChatPreview[]> {
   const memberRows = (memberships ?? []) as ConversationMember[]
   if (!memberRows.length) return []
   const ids = memberRows.map((m) => m.conversation_id)
-  const [{ data: conversations, error: conversationError }, { data: allMembers, error: allMembersError }, { data: messages, error: messagesError }] = await Promise.all([
+  const [{ data: conversations, error: conversationError }, { data: allMembers, error: allMembersError }] = await Promise.all([
     supabase.from('conversations').select('*').in('id', ids).order('updated_at', { ascending: false }),
     supabase.from('conversation_members').select('*').in('conversation_id', ids),
-    supabase.from('messages').select('*').in('conversation_id', ids).order('created_at', { ascending: false }).limit(300),
   ])
   if (conversationError) throw conversationError
   if (allMembersError) throw allMembersError
-  if (messagesError) throw messagesError
-  const otherIds = [...new Set(((allMembers ?? []) as ConversationMember[]).filter((m) => m.user_id !== userId).map((m) => m.user_id))]
+
+  const ownByConversation = new Map(memberRows.map((m) => [m.conversation_id, m]))
+  const peerByConversation = new Map<string, ConversationMember>()
+  for (const membership of (allMembers ?? []) as ConversationMember[]) {
+    if (membership.user_id !== userId) peerByConversation.set(membership.conversation_id, membership)
+  }
+  const otherIds = [...new Set([...peerByConversation.values()].map((m) => m.user_id))]
   const { data: profiles, error: profilesError } = await supabase.from('profiles').select('*').in('id', otherIds)
   if (profilesError) throw profilesError
-  const profileMap = new Map(((profiles ?? []) as Profile[]).map((p) => [p.id,p]))
-  const messageRows = (messages ?? []) as Message[]
-  return ((conversations ?? []) as Conversation[]).flatMap((conversation) => {
-    const own = memberRows.find((m) => m.conversation_id === conversation.id)
-    const peerMembership = ((allMembers ?? []) as ConversationMember[]).find((m) => m.conversation_id === conversation.id && m.user_id !== userId)
+  const profileMap = new Map(((profiles ?? []) as Profile[]).map((p) => [p.id, p]))
+
+  // Per-conversation summary queries keep older threads accurate: a single capped
+  // message query would drop conversations outside the window and zero their badges.
+  const previews = await Promise.all(((conversations ?? []) as Conversation[]).map(async (conversation): Promise<ChatPreview | null> => {
+    const own = ownByConversation.get(conversation.id)
+    const peerMembership = peerByConversation.get(conversation.id)
     const peer = peerMembership ? profileMap.get(peerMembership.user_id) : undefined
-    if (!own || !peer) return []
-    const conversationMessages = messageRows.filter((m) => m.conversation_id === conversation.id)
-    const lastMessage = conversationMessages[0] ?? null
-    const unread = conversationMessages.filter((m) => m.sender_id !== userId && (!own.last_read_at || new Date(m.created_at) > new Date(own.last_read_at))).length
-    return [{ conversation, peer, lastMessage, unread }]
-  })
+    if (!own || !peer) return null
+
+    const lastMessageQuery = supabase.from('messages').select('*')
+      .eq('conversation_id', conversation.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    let unreadQuery = supabase.from('messages').select('id', { count: 'exact', head: true })
+      .eq('conversation_id', conversation.id)
+      .neq('sender_id', userId)
+    if (own.last_read_at) unreadQuery = unreadQuery.gt('created_at', own.last_read_at)
+
+    const [lastResult, unreadResult] = await Promise.all([lastMessageQuery, unreadQuery])
+    if (lastResult.error) throw lastResult.error
+    if (unreadResult.error) throw unreadResult.error
+    return { conversation, peer, lastMessage: (lastResult.data as Message | null) ?? null, unread: unreadResult.count ?? 0 }
+  }))
+
+  return previews.filter((preview): preview is ChatPreview => preview !== null)
 }
 
 export async function startPrivateConversation(targetUserId: string) {
