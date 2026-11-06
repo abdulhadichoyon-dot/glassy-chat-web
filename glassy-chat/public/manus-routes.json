@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"Glassy Chat"},{"path":"/login","title":"Sign in · Glassy Chat"},{"path":"/setup","title":"Set up your profile · Glassy Chat"},{"path":"/auth/callback","title":"Authentication callback · Glassy Chat"}]}
