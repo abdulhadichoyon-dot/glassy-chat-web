@@ -90,6 +90,7 @@ The connected Supabase project already has the baseline schema and policies appl
 ## Deployment
 
 Deploy as a static Vite application (Cloudflare Pages, Vercel, Netlify, or any static host):
+- Cloudflare Pages project: `glassy-chat-web.pages.dev`; root directory `glassy-chat`; build command `npm run build`; output directory `dist`.
 
 - Build command: `npm run build`
 - Output directory: `dist`
