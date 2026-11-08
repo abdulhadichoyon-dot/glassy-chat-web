@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Avatar } from '../../components/Avatar'
 import { formatTime } from '../../utils/format'
 import type { Message, Profile } from '../../types'
+import { CallButton } from '../calls/CallOverlay'
 
 function sameDay(first: string, second: string) {
   return new Date(first).toDateString() === new Date(second).toDateString()
@@ -153,6 +154,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
           <strong>{peerName}</strong>
           <span>@{peer.username}</span>
         </div>
+        <CallButton peer={peer} />
         <div className="chat-header-note"><span className="header-seal" aria-hidden="true">✳</span><span>PRIVATE<br />CONVERSATION</span></div>
       </header>
 

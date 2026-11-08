@@ -71,6 +71,7 @@ The connected Supabase project already has the baseline schema and policies appl
 - `conversations`: private pair, with canonical `user_low` / `user_high` and a unique pair constraint.
 - `conversation_members`: membership and `last_read_at` cursor.
 - `messages`: message body, sender, conversation and timestamps.
+- `voice_calls`: authoritative one-to-one voice call lifecycle and duration records. Apply `supabase/migrations/20261109003000_voice_calls.sql` after the existing migrations.
 
 ### Security model
 
@@ -87,6 +88,8 @@ The connected Supabase project already has the baseline schema and policies appl
 
 `public.messages` is in the `supabase_realtime` publication. The active chat subscribes to inserts filtered by conversation ID. The inbox refreshes after message events. The client merges by message UUID so its optimistic row and the Realtime event do not duplicate.
 
+Voice signaling uses private Supabase Broadcast channels (`call:<call_id>` and the authenticated user's `calls:<user_id>` inbox channel). The migration includes the participant-only `realtime.messages` policies required for those topics. Apply the migration, confirm private channels are enabled for the project, and keep the browser on HTTPS so microphone permission is available. WebRTC uses Google STUN by default; production deployments should add a temporary-credential TURN provider through a server-side endpoint and pass those ICE servers into `VoiceRtcEngine`. Permanent TURN secrets must not be placed in the browser.
+
 ## Deployment
 
 Deploy as a static Vite application (Cloudflare Pages, Vercel, Netlify, or any static host):
@@ -98,6 +101,7 @@ Deploy as a static Vite application (Cloudflare Pages, Vercel, Netlify, or any s
 - `vercel.json` includes the Vite SPA fallback rewrite so React Router deep links such as `/auth/callback`, `/login`, and `/setup` load on Vercel.
 - In Supabase **Authentication → URL Configuration**, set Site URL to `https://glassy-chat-roan.vercel.app` and add `https://glassy-chat-roan.vercel.app/auth/callback` to Redirect URLs. Also add `http://localhost:5173/auth/callback` for local development. Keep the Site URL on your stable production domain, not a temporary Vercel preview/deployment URL.
 - Use HTTPS in production.
+- Apply the voice-calls migration before enabling the call button in production. The current repository build includes the UI, lifecycle RPCs, private signaling, microphone capture, mute, cleanup, and reconnect state handling, but a real two-user browser test and TURN relay test still require two authenticated sessions and project-specific credentials.
 
 ## Known production hardening work
 

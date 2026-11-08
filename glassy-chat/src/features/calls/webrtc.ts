@@ -1,0 +1,64 @@
+import type { SignalMessage } from './call.types'
+
+export type WebRtcCallbacks = {
+  onSignal: (message: SignalMessage) => void
+  onRemoteStream: (stream: MediaStream) => void
+  onConnectionState: (state: RTCPeerConnectionState) => void
+}
+
+const defaultIceServers: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302'] }]
+
+export class VoiceRtcEngine {
+  private peer: RTCPeerConnection | null = null
+  private localStream: MediaStream | null = null
+  private pendingCandidates: RTCIceCandidateInit[] = []
+  private remoteDescriptionSet = false
+  private callbacks: WebRtcCallbacks
+
+  constructor(callbacks: WebRtcCallbacks) { this.callbacks = callbacks }
+
+  async start(initiator: boolean, iceServers = defaultIceServers) {
+    if (this.peer) return
+    this.localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false })
+    this.peer = new RTCPeerConnection({ iceServers })
+    this.localStream.getTracks().forEach((track) => this.peer?.addTrack(track, this.localStream!))
+    this.peer.onicecandidate = (event) => { if (event.candidate) this.callbacks.onSignal({ type: 'ice-candidate', candidate: event.candidate.toJSON() }) }
+    this.peer.ontrack = (event) => { if (event.streams[0]) this.callbacks.onRemoteStream(event.streams[0]) }
+    this.peer.onconnectionstatechange = () => {
+      const state = this.peer?.connectionState ?? 'closed'
+      this.callbacks.onConnectionState(state)
+      if (state === 'failed') void this.restartIce()
+    }
+    if (initiator) {
+      const offer = await this.peer.createOffer({ offerToReceiveAudio: true })
+      await this.peer.setLocalDescription(offer)
+      this.callbacks.onSignal({ type: 'offer', sdp: offer })
+    }
+  }
+
+  async handleSignal(message: SignalMessage) {
+    if (!this.peer && message.type !== 'offer') return
+    if (message.type === 'offer') {
+      if (!this.peer) await this.start(false)
+      await this.peer!.setRemoteDescription(message.sdp)
+      this.remoteDescriptionSet = true
+      await this.flushCandidates()
+      const answer = await this.peer!.createAnswer()
+      await this.peer!.setLocalDescription(answer)
+      this.callbacks.onSignal({ type: 'answer', sdp: answer })
+    } else if (message.type === 'answer') {
+      await this.peer!.setRemoteDescription(message.sdp)
+      this.remoteDescriptionSet = true
+      await this.flushCandidates()
+    } else if (message.type === 'ice-candidate') {
+      if (this.remoteDescriptionSet) await this.peer!.addIceCandidate(message.candidate)
+      else this.pendingCandidates.push(message.candidate)
+    }
+  }
+
+  private async flushCandidates() { for (const candidate of this.pendingCandidates) await this.peer?.addIceCandidate(candidate); this.pendingCandidates = [] }
+  async restartIce() { if (!this.peer) return; const offer = await this.peer.createOffer({ iceRestart: true }); await this.peer.setLocalDescription(offer); this.callbacks.onSignal({ type: 'offer', sdp: offer }) }
+  toggleMute(muted: boolean) { this.localStream?.getAudioTracks().forEach((track) => { track.enabled = !muted }) }
+  get muted() { return !(this.localStream?.getAudioTracks()[0]?.enabled ?? true) }
+  stop() { this.localStream?.getTracks().forEach((track) => track.stop()); this.peer?.close(); this.localStream = null; this.peer = null; this.pendingCandidates = []; this.remoteDescriptionSet = false }
+}
