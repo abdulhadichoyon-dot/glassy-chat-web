@@ -7,6 +7,14 @@ export type WebRtcCallbacks = {
 }
 
 const defaultIceServers: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302'] }]
+const maxAudioBitrate = 64_000
+const microphoneConstraints: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+  channelCount: { ideal: 1 },
+  sampleRate: { ideal: 48_000 },
+}
 
 export class VoiceRtcEngine {
   private peer: RTCPeerConnection | null = null
@@ -23,9 +31,12 @@ export class VoiceRtcEngine {
   async start(initiator: boolean, iceServers = defaultIceServers) {
     if (this.peer) return
     this.initiator = initiator
-    this.localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false })
+    this.localStream = await navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints, video: false })
     this.peer = new RTCPeerConnection({ iceServers })
-    this.localStream.getTracks().forEach((track) => this.peer?.addTrack(track, this.localStream!))
+    for (const track of this.localStream.getAudioTracks()) {
+      const sender = this.peer?.addTrack(track, this.localStream!)
+      if (sender) await this.configureAudioSender(sender)
+    }
     this.peer.onicecandidate = (event) => { if (event.candidate) this.callbacks.onSignal({ type: 'ice-candidate', candidate: event.candidate.toJSON() }) }
     this.peer.ontrack = (event) => { if (event.streams[0]) this.callbacks.onRemoteStream(event.streams[0]) }
     this.peer.onconnectionstatechange = () => {
@@ -47,6 +58,11 @@ export class VoiceRtcEngine {
       if (this.peer && this.initiator) await this.createOffer()
       return
     }
+    if (message.type === 'ice-candidate') {
+      if (this.peer && this.remoteDescriptionSet) await this.peer.addIceCandidate(message.candidate)
+      else this.pendingCandidates.push(message.candidate)
+      return
+    }
     if (!this.peer && message.type !== 'offer') return
     if (message.type === 'offer') {
       if (!this.peer) await this.start(false)
@@ -60,9 +76,6 @@ export class VoiceRtcEngine {
       await this.peer!.setRemoteDescription(message.sdp)
       this.remoteDescriptionSet = true
       await this.flushCandidates()
-    } else if (message.type === 'ice-candidate') {
-      if (this.remoteDescriptionSet) await this.peer!.addIceCandidate(message.candidate)
-      else this.pendingCandidates.push(message.candidate)
     }
   }
 
@@ -77,6 +90,18 @@ export class VoiceRtcEngine {
   private async flushCandidates() {
     for (const candidate of this.pendingCandidates) await this.peer?.addIceCandidate(candidate)
     this.pendingCandidates = []
+  }
+
+  private async configureAudioSender(sender: RTCRtpSender) {
+    try {
+      const parameters = sender.getParameters()
+      if (parameters.encodings.length === 0) return
+      for (const encoding of parameters.encodings) encoding.maxBitrate = maxAudioBitrate
+      await sender.setParameters(parameters)
+    } catch (error) {
+      // Keep the call working on browsers that do not support sender tuning.
+      console.debug('Could not apply preferred voice bitrate', error)
+    }
   }
 
   async restartIce() {
