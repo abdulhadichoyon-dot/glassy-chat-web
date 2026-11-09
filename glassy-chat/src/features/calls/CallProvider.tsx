@@ -5,7 +5,7 @@ import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } f
 import { useAuth } from '../auth/AuthProvider'
 import type { Profile } from '../../types'
 import type { CallStatus, SignalMessage, VoiceCall } from './call.types'
-import { createSignalChannel, sendIncomingCall, sendSignal, startVoiceCall, transitionVoiceCall } from './call.service'
+import { createSignalChannel, sendSignal, startVoiceCall, transitionVoiceCall } from './call.service'
 import { VoiceRtcEngine } from './webrtc'
 
 type CallContextValue = {
@@ -51,6 +51,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const channelRef = useRef<RealtimeChannel | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const startingRef = useRef(false)
+  const lastIncomingCallIdRef = useRef<string | null>(null)
 
   const cleanup = useCallback(async (nextStatus?: CallStatus, callOverride?: VoiceCall) => {
     const call = callOverride ?? activeCall
@@ -175,15 +176,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
     let call: VoiceCall | null = null
     try {
       call = await startVoiceCall(callPeer.id)
-      // Join the call topic before notifying the callee, so their readiness
-      // signal cannot be broadcast before the caller is listening.
+      // Join the participant-scoped call topic before the callee discovers the
+      // ringing row, so their readiness signal cannot arrive before we listen.
       const ready = await wireCall(call, callPeer, true)
       if (!ready) return
-      await sendIncomingCall(call.receiver_id, {
-        call_id: call.id,
-        caller_id: user.id,
-        receiver_id: call.receiver_id,
-      })
     } catch (error) {
       console.error('Call initiation failed', error)
       setCallError(errorMessage(error, 'Could not start this call. Please try again.'))
@@ -229,37 +225,52 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [muted])
 
   useEffect(() => {
-    if (!user || !isSupabaseConfigured) return
+    if (!user || activeCall || !isSupabaseConfigured) return
     const supabase = getSupabaseClient()
-    const channel = supabase
-      .channel(`calls:${user.id}`, { config: { private: true } })
-      .on('broadcast', { event: 'incoming-call' }, async ({ payload }) => {
-        if (activeCall || payload.receiver_id !== user.id) return
-        try {
-          const { data, error: callQueryError } = await supabase
-            .from('voice_calls')
-            .select('*')
-            .eq('id', payload.call_id)
-            .maybeSingle()
-          if (callQueryError) throw callQueryError
-          const { data: caller, error: callerQueryError } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', payload.caller_id)
-            .maybeSingle()
-          if (callerQueryError) throw callerQueryError
-          if (data && caller) await wireCall(data as VoiceCall, caller as Profile, false, true)
-        } catch (error) {
-          console.error('Incoming call lookup failed', error)
-          setCallError(errorMessage(error, 'Could not load the incoming call.'))
-        }
-      })
-      .subscribe((channelStatus) => {
-        if (channelStatus === 'CHANNEL_ERROR' || channelStatus === 'TIMED_OUT') {
-          setCallError('Incoming calls could not be reached. Please refresh and try again.')
-        }
-      })
-    return () => { void supabase.removeChannel(channel) }
+    let alive = true
+    let checking = false
+
+    const checkForIncomingCall = async () => {
+      if (checking) return
+      checking = true
+      try {
+        const { data: call, error: callQueryError } = await supabase
+          .from('voice_calls')
+          .select('*')
+          .eq('receiver_id', user.id)
+          .eq('status', 'ringing')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (callQueryError) throw callQueryError
+        if (!alive || !call || lastIncomingCallIdRef.current === call.id) return
+
+        const { data: caller, error: callerQueryError } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', call.caller_id)
+          .maybeSingle()
+        if (callerQueryError) throw callerQueryError
+        if (!alive || !caller) return
+
+        lastIncomingCallIdRef.current = call.id
+        await wireCall(call as VoiceCall, caller as Profile, false, true)
+      } catch (error) {
+        console.error('Incoming call lookup failed', error)
+        if (alive) setCallError(errorMessage(error, 'Could not load the incoming call.'))
+      } finally {
+        checking = false
+      }
+    }
+
+    void checkForIncomingCall()
+    const pollTimer = window.setInterval(() => {
+      void checkForIncomingCall()
+    }, 2500)
+    return () => {
+      alive = false
+      window.clearInterval(pollTimer)
+    }
   }, [user?.id, activeCall, wireCall])
 
   useEffect(() => () => {

@@ -17,14 +17,15 @@ export async function transitionVoiceCall(callId: string, status: VoiceCall['sta
 function waitForSubscription(channel: RealtimeChannel, onStatus?: (status: string) => void) {
   return new Promise<void>((resolve, reject) => {
     let settled = false
-    channel.subscribe((status) => {
+    channel.subscribe((status, error) => {
       onStatus?.(status)
       if (status === 'SUBSCRIBED' && !settled) {
         settled = true
         resolve()
       } else if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') && !settled) {
         settled = true
-        reject(new Error(`Call channel subscription failed (${status}).`))
+        const detail = error instanceof Error && error.message.trim() ? `: ${error.message}` : ''
+        reject(new Error(`Call channel subscription failed (${status})${detail}.`))
       }
     })
   })
@@ -45,18 +46,6 @@ export async function createSignalChannel(
   } catch (error) {
     await supabase.removeChannel(channel)
     throw error
-  }
-}
-
-export async function sendIncomingCall(receiverId: string, payload: { call_id: string; caller_id: string; receiver_id: string }) {
-  const supabase = getSupabaseClient()
-  const channel = supabase.channel(`calls:${receiverId}`, { config: { private: true } })
-  try {
-    await waitForSubscription(channel)
-    const result = await channel.send({ type: 'broadcast', event: 'incoming-call', payload })
-    if (result !== 'ok') throw new Error(`Could not notify the recipient (${result}).`)
-  } finally {
-    await supabase.removeChannel(channel)
   }
 }
 
