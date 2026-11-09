@@ -25,6 +25,11 @@ export function CallOverlay() {
 }
 
 export function CallButton({ peer }: { peer: Parameters<ReturnType<typeof useCall>['startCall']>[0] }) {
-  const { activeCall, startCall } = useCall()
-  return <button className="call-header-button" onClick={() => void startCall(peer)} disabled={Boolean(activeCall)} type="button" aria-label={`Call ${peer.display_name || peer.username}`}><Phone size={18} /></button>
+  const { activeCall, isStarting, callError, startCall } = useCall()
+  return <div className="call-header-control">
+    <button className="call-header-button" onClick={() => void startCall(peer)} disabled={Boolean(activeCall) || isStarting} type="button" aria-label={`Call ${peer.display_name || peer.username}`} aria-busy={isStarting}>
+      <Phone size={18} />
+    </button>
+    {callError && <span className="call-button-error" role="alert">{callError}</span>}
+  </div>
 }
