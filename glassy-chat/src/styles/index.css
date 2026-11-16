@@ -207,6 +207,29 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .send-button:disabled { border-color: rgba(225,218,207,.06); background: #303943; box-shadow: none; }
 .composer-footnote { min-height: 31px; padding: 8px 0 10px; color: #74808a; font-size: 8px; letter-spacing: .25px; text-align: center; }
 .composer-footnote span { margin: 0 4px; color: var(--gold); }
+.composer-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+.attach-button { width: 38px; height: 38px; display: grid; flex: none; place-items: center; color: #abb3b9; border: 1px solid transparent; border-radius: 12px; background: transparent; transition: color .18s ease,background .18s ease; }
+.attach-button:hover:not(:disabled), .attach-button:focus-visible { color: var(--gold); background: rgba(200,170,125,.09); }
+.attach-button:disabled { opacity: .45; }
+.composer-file-preview { min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0 clamp(18px,5.5vw,78px) 8px; padding: 9px 12px; border: 1px solid rgba(221,218,209,.12); border-radius: 12px; background: rgba(24,32,41,.92); }
+.composer-file-icon { width: 34px; height: 34px; display: grid; flex: none; place-items: center; color: var(--gold); border-radius: 9px; background: rgba(200,170,125,.09); }
+.composer-file-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.composer-file-copy strong { overflow: hidden; color: #eee7e1; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.composer-file-copy > span { color: #8c969d; font-size: 9px; }
+.composer-file-remove, .attachment-download { width: 34px; height: 34px; display: grid; flex: none; place-items: center; color: #a9b0b5; border: 1px solid rgba(225,218,207,.1); border-radius: 9px; background: rgba(9,14,20,.2); transition: color .18s ease,border-color .18s ease,background .18s ease; }
+.composer-file-remove:hover:not(:disabled), .attachment-download:hover:not(:disabled) { color: #fff6ee; border-color: rgba(200,170,125,.38); background: rgba(200,170,125,.12); }
+.composer-file-remove:disabled, .attachment-download:disabled { opacity: .55; }
+.attachment-card { min-width: min(230px,100%); max-width: min(100%,390px); display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid rgba(225,218,207,.12); border-radius: 11px; background: rgba(8,13,20,.2); }
+.message-bubble.mine .attachment-card { border-color: rgba(255,238,224,.19); background: rgba(25,12,29,.2); }
+.attachment-card-icon { width: 36px; height: 36px; display: grid; flex: none; place-items: center; color: var(--gold); border-radius: 9px; background: rgba(200,170,125,.1); }
+.attachment-card-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.attachment-card-copy strong { overflow: hidden; color: #f1e8e2; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-card-copy > span { color: #acabb0; font-size: 9px; }
+.attachment-card-copy .attachment-download-error { color: #f0aeb6; white-space: normal; }
+.attachment-download { color: #e9d8bd; }
+.attachment-spinner { animation: attachment-spin .8s linear infinite; }
+@keyframes attachment-spin { to { transform: rotate(360deg); } }
+.message-caption { margin: 8px 3px 0; }
 .mobile-back { display: none; }
 
 /* Search and account overlays */
@@ -376,6 +399,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   .empty-chat img { width: 130px; height: 120px; }
   .empty-chat h3 { font-size: 29px; }
   .composer { min-height: 59px; gap: 7px; margin: 0 11px; padding: 7px 7px 7px 13px; border-radius: 15px; }
+  .composer-file-preview { margin-inline: 11px; padding: 8px 10px; }
+  .attach-button { width: 34px; height: 36px; }
+  .attachment-card { min-width: min(200px,100%); }
   .composer textarea { font-size: 12px; }
   .send-button { width: 42px; height: 42px; border-radius: 13px 13px 13px 5px; }
   .composer-footnote { min-height: 29px; padding-bottom: max(8px,env(safe-area-inset-bottom)); font-size: 7px; }

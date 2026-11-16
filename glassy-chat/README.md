@@ -6,7 +6,7 @@ A responsive one-to-one messaging web application with a warm, editorial crimson
 
 The interface uses a matte dark-wine and indigo palette, restrained antique-gold accents, Cormorant Garamond display typography, and DM Sans for application UI. The previous glassmorphism treatment has been removed. Motion is implemented with lightweight CSS and small React interactions; reduced-motion preferences are respected. A locally stored SVG conversation illustration is used in the welcome, discovery, and empty states.
 
-The redesign changes presentation only. It does not add unsupported message features such as attachments, typing indicators, presence, delivery receipts, push notifications, or end-to-end encryption. The only message status shown by the interface is the successful send state returned by the existing insert operation.
+Message attachments are stored in a private Supabase Storage bucket and can be downloaded only by members of the conversation. The interface supports one file per message, up to 10 MiB, with an optional text caption. Typing indicators, presence, delivery receipts, push notifications, and end-to-end encryption are not implemented. The only message status shown by the interface is the successful send state returned by the existing insert operation.
 
 ## Current implementation
 
@@ -16,11 +16,12 @@ The redesign changes presentation only. It does not add unsupported message feat
 - Private one-to-one conversations created through a database RPC with a unique canonical user pair.
 - Persistent messages, optimistic rendering with stable UUID reconciliation, and Supabase Realtime inserts.
 - Read cursors, conversation list, unread indicators, and message history (latest 100 in active view).
+- Private message-file sharing with one file per message, optional captions, a 10 MiB limit, and conversation-member-only downloads.
 - Avatar upload with client-side MIME/size validation and owner-folder Storage policies.
 - Profile settings, sign-out, loading/error/empty states, and mobile list-to-chat navigation.
 - RLS on all four application tables; no service-role key in the browser.
 
-This is an MVP foundation. It does not yet implement typing indicators, online presence by peer, attachments, message deletion, push notifications, end-to-end encryption, or full cursor-based history pagination. Do not represent those as implemented.
+This is an MVP foundation. It does not yet implement typing indicators, online presence by peer, multiple files per message, message deletion, push notifications, end-to-end encryption, or full cursor-based history pagination. File sharing requires the additive Supabase migration described below.
 
 ## Requirements
 
@@ -63,14 +64,14 @@ This is an MVP foundation. It does not yet implement typing indicators, online p
 
 ## Supabase database
 
-The connected Supabase project already has the baseline schema and policies applied. The files in `supabase/migrations/` document the baseline, RLS helper hardening, and profile-completion guard. **Do not blindly re-run these SQL files against the already-migrated project**; migration versions are already recorded there.
+The connected Supabase project already has the baseline schema and policies applied. The files in `supabase/migrations/` document the baseline, RLS helper hardening, profile-completion guard, voice calls, and message attachments. **Do not blindly re-run migrations already recorded in the project.** Apply `20261116224000_message_attachments.sql` once, after the existing chat migrations, before using file sharing. This repository change does not apply the migration to Supabase automatically.
 
 ### Tables
 
 - `profiles`: public-facing identity only; no email or provider tokens.
 - `conversations`: private pair, with canonical `user_low` / `user_high` and a unique pair constraint.
 - `conversation_members`: membership and `last_read_at` cursor.
-- `messages`: message body, sender, conversation and timestamps.
+- `messages`: message body, sender, conversation and timestamps, plus optional one-file attachment metadata.
 - `voice_calls`: authoritative one-to-one voice call lifecycle and duration records. Apply `supabase/migrations/20261109003000_voice_calls.sql` after the existing migrations.
 
 ### Security model
@@ -82,6 +83,7 @@ The connected Supabase project already has the baseline schema and policies appl
 - Message inserts require both membership and `sender_id = auth.uid()`; message edits are restricted to the sender.
 - Conversation creation is performed by `public.create_private_conversation(p_target_user_id uuid)`, a narrowly scoped `SECURITY DEFINER` RPC. It derives the caller from `auth.uid()`, canonicalizes the pair, relies on a unique constraint to prevent duplicate pairs, and inserts only those two members. Its `SECURITY DEFINER` status is intentional; the Supabase advisor reports it as a warning because authenticated users must be able to call the RPC. Review its implementation before changing grants.
 - The membership predicate was moved to the non-exposed `app_private` schema so clients cannot call the helper directly. The unused `public.rls_auto_enable()` event-trigger function has client execution revoked. The conversation RPC also rejects callers without a profile row, so the onboarding requirement is enforced at the database boundary.
+- Message files use the private `message-attachments` bucket. Storage policies allow uploads only under the sender's own folder in a conversation they belong to; reads are limited to conversation members, and deletes are limited to the uploader. The browser downloads through the authenticated Storage API and does not expose public file URLs.
 - Avatar objects live under `avatars/<auth.uid()>/...`. The bucket is public for image rendering; upload/replace/delete are restricted to the owner's folder. Client validates image type and a 5 MB limit; Storage also enforces those bucket limits.
 
 ### Realtime

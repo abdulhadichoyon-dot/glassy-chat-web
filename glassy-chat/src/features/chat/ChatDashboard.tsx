@@ -155,7 +155,7 @@ export function ChatDashboard() {
                     <time>{chat.lastMessage ? formatListTime(chat.lastMessage.created_at) : ''}</time>
                   </span>
                   <span className="conversation-line">
-                    <span className="last-message">{chat.lastMessage?.content ?? 'Start a conversation'}</span>
+                    <span className="last-message">{chat.lastMessage ? (chat.lastMessage.content || (chat.lastMessage.attachment_name ? `File: ${chat.lastMessage.attachment_name}` : 'Message')) : 'Start a conversation'}</span>
                     {chat.unread > 0 && <i className="unread-count" aria-label={`${chat.unread} unread messages`}>{chat.unread > 9 ? '9+' : chat.unread}</i>}
                   </span>
                 </span>

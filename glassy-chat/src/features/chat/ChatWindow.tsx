@@ -1,13 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, Download, FileImage, FileText, LoaderCircle, Paperclip, X } from 'lucide-react'
 import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } from '../../lib/supabase'
-import { getMessages, markConversationRead, sendMessage } from '../../services/chat.service'
+import { downloadMessageAttachment, getMessages, markConversationRead, sendMessage, validateMessageAttachment } from '../../services/chat.service'
 import { useAuth } from '../auth/AuthProvider'
 import { Avatar } from '../../components/Avatar'
-import { formatTime } from '../../utils/format'
+import { formatFileSize, formatTime } from '../../utils/format'
 import type { Message, Profile } from '../../types'
 import { CallButton } from '../calls/CallOverlay'
+
+type AttachmentCardProps = { path: string; fileName: string; mimeType: string; size: number }
+
+function AttachmentCard({ path, fileName, mimeType, size }: AttachmentCardProps) {
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
+  const FileSymbol = mimeType.startsWith('image/') ? FileImage : FileText
+
+  async function download() {
+    if (downloading) return
+    setDownloading(true)
+    setDownloadError('')
+    try {
+      await downloadMessageAttachment(path, fileName)
+    } catch (cause) {
+      setDownloadError(cause instanceof Error ? cause.message : 'Could not download this file.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return (
+    <div className="attachment-card">
+      <span className="attachment-card-icon" aria-hidden="true"><FileSymbol size={19} /></span>
+      <span className="attachment-card-copy">
+        <strong title={fileName}>{fileName}</strong>
+        <span>{formatFileSize(size)}</span>
+        {downloadError && <span className="attachment-download-error" role="alert">{downloadError}</span>}
+      </span>
+      <button className="attachment-download" type="button" onClick={() => void download()} disabled={downloading} aria-label={`Download ${fileName}`}>
+        {downloading ? <LoaderCircle size={16} className="attachment-spinner" /> : <Download size={16} />}
+      </button>
+    </div>
+  )
+}
 
 function sameDay(first: string, second: string) {
   return new Date(first).toDateString() === new Date(second).toDateString()
@@ -17,11 +52,13 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
   const { user } = useAuth()
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -52,7 +89,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
       .finally(() => { if (alive) setLoading(false) })
 
     if (user) {
-      markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read receipt update failed:', cause))
+      markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read cursor update failed:', cause))
     }
 
     const channel = supabase.channel(`chat:${conversationId}`)
@@ -70,7 +107,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id.localeCompare(b.id))
         })
         if (user && incoming.sender_id !== user.id) {
-          markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read receipt update failed:', cause))
+          markConversationRead(conversationId, user.id).catch((cause: unknown) => console.error('Read cursor update failed:', cause))
         }
       })
       .subscribe((status) => {
@@ -106,33 +143,59 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
     }
   }
 
+  function chooseAttachment(file: File | null) {
+    if (!file) return
+    try {
+      validateMessageAttachment(file)
+      setAttachmentFile(file)
+      setError('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'This file cannot be shared.')
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     const content = draft.trim()
-    if (!content || !user || sending) return
+    const file = attachmentFile
+    if ((!content && !file) || !user || sending) return
 
     const id = crypto.randomUUID()
     const now = new Date().toISOString()
-    const optimistic: Message = {
-      id,
-      conversation_id: conversationId,
-      sender_id: user.id,
-      content,
-      created_at: now,
-      updated_at: now,
+    if (!file) {
+      const optimistic: Message = {
+        id,
+        conversation_id: conversationId,
+        sender_id: user.id,
+        content,
+        attachment_path: null,
+        attachment_name: null,
+        attachment_mime_type: null,
+        attachment_size: null,
+        created_at: now,
+        updated_at: now,
+      }
+      setMessages((current) => [...current, optimistic])
+      setDraft('')
+      if (composerRef.current) composerRef.current.style.height = 'auto'
     }
-
-    setMessages((current) => [...current, optimistic])
-    setDraft('')
-    if (composerRef.current) composerRef.current.style.height = 'auto'
     setSending(true)
     setError('')
 
     try {
-      const saved = await sendMessage(conversationId, content, id)
-      setMessages((current) => current.map((message) => message.id === id ? saved : message))
+      const saved = await sendMessage(conversationId, content, id, file ?? undefined)
+      setMessages((current) => {
+        const merged = new Map(current.map((message): [string, Message] => [message.id, message]))
+        merged.set(saved.id, saved)
+        return [...merged.values()].sort((a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id.localeCompare(b.id))
+      })
+      setDraft('')
+      setAttachmentFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      if (composerRef.current) composerRef.current.style.height = 'auto'
     } catch (cause) {
-      setMessages((current) => current.filter((message) => message.id !== id))
+      if (!file) setMessages((current) => current.filter((message) => message.id !== id))
       setDraft(content)
       setError(cause instanceof Error ? `Message not sent: ${cause.message}` : 'Message not sent. Please try again.')
     } finally {
@@ -142,6 +205,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
   }
 
   const peerName = peer.display_name || peer.username
+  const SelectedFileIcon = attachmentFile?.type.startsWith('image/') ? FileImage : FileText
 
   return (
     <section className="chat-window" aria-label={`Conversation with ${peerName}`}>
@@ -186,7 +250,17 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
               return (
                 <div key={message.id} className={`message-row ${mine ? 'mine' : 'theirs'} ${grouped ? 'grouped' : ''}`}>
                   {showTime && <span className="message-time">{formatTime(message.created_at)}</span>}
-                  <div className={`message-bubble ${mine ? 'mine' : 'theirs'}`}>{message.content}</div>
+                  <div className={`message-bubble ${mine ? 'mine' : 'theirs'}`}>
+                    {message.attachment_path && (
+                      <AttachmentCard
+                        path={message.attachment_path}
+                        fileName={message.attachment_name ?? 'Shared file'}
+                        mimeType={message.attachment_mime_type ?? 'application/octet-stream'}
+                        size={message.attachment_size ?? 0}
+                      />
+                    )}
+                    {message.content && (message.attachment_path ? <p className="message-caption">{message.content}</p> : message.content)}
+                  </div>
                   {mine && lastInGroup && <span className="message-status" title="Sent"><Check size={12} /><span>SENT</span></span>}
                 </div>
               )
@@ -197,23 +271,47 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
         {error && <div className="inline-error" role="alert">{error}</div>}
       </div>
 
+      {attachmentFile && (
+        <div className="composer-file-preview" aria-label="File attached to your message">
+          <span className="composer-file-icon" aria-hidden="true"><SelectedFileIcon size={18} /></span>
+          <span className="composer-file-copy"><strong title={attachmentFile.name}>{attachmentFile.name}</strong><span>{formatFileSize(attachmentFile.size)}</span></span>
+          <button className="composer-file-remove" type="button" onClick={() => { setAttachmentFile(null); setError('') }} disabled={sending} aria-label={`Remove ${attachmentFile.name}`}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
       <form className="composer" onSubmit={submit}>
+        <input
+          ref={fileInputRef}
+          className="composer-file-input"
+          type="file"
+          aria-label="Choose a file to share"
+          onChange={(event) => {
+            chooseAttachment(event.currentTarget.files?.[0] ?? null)
+            event.currentTarget.value = ''
+          }}
+        />
+        <button className="attach-button" type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} aria-label="Attach a file">
+          <Paperclip size={18} />
+        </button>
         <textarea
           ref={composerRef}
           value={draft}
           onChange={(event) => resizeComposer(event.target.value)}
           onKeyDown={handleComposerKeyDown}
-          placeholder="Write a message…"
+          placeholder={attachmentFile ? 'Add a caption…' : 'Write a message…'}
           maxLength={4000}
           rows={1}
-          aria-label="Message"
+          aria-label="Message or file caption"
         />
         <span className="composer-count" aria-live="polite">{draft.length > 3500 ? `${draft.length}/4000` : ''}</span>
-        <button className="send-button" type="submit" disabled={!draft.trim() || sending} aria-label="Send message">
-          <img src="/iconsax/iconsax-ai-send-message-a1ddfc1352c0-.svg" alt="" />
+        <button className="send-button" type="submit" disabled={(!draft.trim() && !attachmentFile) || sending} aria-label={sending && attachmentFile ? 'Uploading file' : 'Send message'}>
+          {sending && attachmentFile ? <LoaderCircle size={20} className="attachment-spinner" /> : <img src="/iconsax/iconsax-ai-send-message-a1ddfc1352c0-.svg" alt="" />}
         </button>
       </form>
-      <div className="composer-footnote">Enter to send <span>·</span> Shift + Enter for a new line</div>
+      <div className="composer-footnote" role="status">
+        {sending && attachmentFile ? 'Uploading file…' : <>Enter to send <span>·</span> Shift + Enter for a new line <span>·</span> Files up to 10 MiB</>}
+      </div>
     </section>
   )
 }

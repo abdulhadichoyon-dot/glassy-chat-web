@@ -1,6 +1,16 @@
 import { getSupabaseClient } from '../lib/supabase'
 import type { ChatPreview, Conversation, ConversationMember, Message, Profile } from '../types'
 
+export const MESSAGE_ATTACHMENT_BUCKET = 'message-attachments'
+export const MAX_MESSAGE_ATTACHMENT_SIZE = 10 * 1024 * 1024
+
+export function validateMessageAttachment(file: File) {
+  if (file.size < 1) throw new Error('Choose a file that is not empty.')
+  if (file.size > MAX_MESSAGE_ATTACHMENT_SIZE) throw new Error('Files must be 10 MiB or smaller.')
+  if (!file.name.trim()) throw new Error('This file does not have a name.')
+  if (file.name.trim().length > 255) throw new Error('File names must be 255 characters or fewer.')
+}
+
 export async function listChats(userId: string): Promise<ChatPreview[]> {
   const supabase = getSupabaseClient()
   const { data: memberships, error: memberError } = await supabase.from('conversation_members').select('*').eq('user_id', userId)
@@ -67,11 +77,63 @@ export async function getMessages(conversationId: string) {
   return (data ?? []) as Message[]
 }
 
-export async function sendMessage(conversationId: string, content: string, id: string) {
+export async function sendMessage(conversationId: string, content: string, id: string, file?: File) {
   const supabase = getSupabaseClient()
-  const { data, error } = await supabase.from('messages').insert({ id, conversation_id: conversationId, content: content.trim() }).select().single()
-  if (error) throw error
+  const trimmedContent = content.trim()
+  if (trimmedContent.length > 4000) throw new Error('Messages must be 4,000 characters or fewer.')
+  if (!trimmedContent && !file) throw new Error('Write a message or attach a file.')
+  if (file) validateMessageAttachment(file)
+
+  let attachmentPath: string | null = null
+  if (file) {
+    const { data: userResult, error: userError } = await supabase.auth.getUser()
+    if (userError) throw userError
+    const userId = userResult.user?.id
+    if (!userId) throw new Error('Sign in again before sharing a file.')
+
+    attachmentPath = `${conversationId}/${userId}/${crypto.randomUUID()}`
+    const { error: uploadError } = await supabase.storage.from(MESSAGE_ATTACHMENT_BUCKET).upload(attachmentPath, file, {
+      cacheControl: '3600',
+      contentType: file.type || 'application/octet-stream',
+      upsert: false,
+    })
+    if (uploadError) throw uploadError
+  }
+
+  const messageInsert = file ? {
+    id,
+    conversation_id: conversationId,
+    content: trimmedContent,
+    attachment_path: attachmentPath,
+    attachment_name: file.name.trim(),
+    attachment_mime_type: file.type || 'application/octet-stream',
+    attachment_size: file.size,
+  } : { id, conversation_id: conversationId, content: trimmedContent }
+  const { data, error } = await supabase.from('messages').insert(messageInsert).select().single()
+
+  if (error) {
+    if (attachmentPath) {
+      const { error: cleanupError } = await supabase.storage.from(MESSAGE_ATTACHMENT_BUCKET).remove([attachmentPath])
+      if (cleanupError) console.error('Could not remove an unreferenced message upload:', cleanupError.message)
+    }
+    throw error
+  }
   return data as Message
+}
+
+export async function downloadMessageAttachment(path: string, fileName: string) {
+  const { data, error } = await getSupabaseClient().storage.from(MESSAGE_ATTACHMENT_BUCKET).download(path)
+  if (error) throw error
+
+  const objectUrl = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = fileName.replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim() || 'shared-file'
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000)
 }
 
 export async function markConversationRead(conversationId: string, userId: string) {
