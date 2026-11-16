@@ -6,7 +6,7 @@ A responsive one-to-one messaging web application with a warm, editorial crimson
 
 The interface uses a matte dark-wine and indigo palette, restrained antique-gold accents, Cormorant Garamond display typography, and DM Sans for application UI. The previous glassmorphism treatment has been removed. Motion is implemented with lightweight CSS and small React interactions; reduced-motion preferences are respected. A locally stored SVG conversation illustration is used in the welcome, discovery, and empty states.
 
-Message attachments are stored in a private Supabase Storage bucket and can be downloaded only by members of the conversation. The interface supports one file per message, up to 10 MiB, with an optional text caption. Typing indicators, presence, delivery receipts, push notifications, and end-to-end encryption are not implemented. The only message status shown by the interface is the successful send state returned by the existing insert operation.
+Message attachments are stored in a private Supabase Storage bucket and can be downloaded only by members of the conversation. One file up to 10 MiB can be sent with an optional caption. The file is automatically deleted from Storage 30 days after its message is created; the message row, caption, filename, and size remain, and the chat shows that the file expired. Typing indicators, presence, delivery receipts, push notifications, and end-to-end encryption are not implemented. The only message status shown by the interface is the successful send state returned by the existing insert operation.
 
 ## Current implementation
 
@@ -21,10 +21,9 @@ Message attachments are stored in a private Supabase Storage bucket and can be d
 - Profile settings, sign-out, loading/error/empty states, and mobile list-to-chat navigation.
 - RLS on all four application tables; no service-role key in the browser.
 
-This is an MVP foundation. It does not yet implement typing indicators, online presence by peer, multiple files per message, message deletion, push notifications, end-to-end encryption, or full cursor-based history pagination. File sharing requires the additive Supabase migration described below.
+This is an MVP foundation. It does not yet implement typing indicators, online presence by peer, multiple files per message, message deletion, push notifications, end-to-end encryption, or full cursor-based history pagination. File sharing and automatic retention require the additive Supabase migrations and Edge Function described below.
 
 ## Requirements
-
 - Node.js 20.19+ or 22.12+
 - npm
 - A Supabase project
@@ -64,7 +63,7 @@ This is an MVP foundation. It does not yet implement typing indicators, online p
 
 ## Supabase database
 
-The connected Supabase project already has the baseline schema and policies applied. The files in `supabase/migrations/` document the baseline, RLS helper hardening, profile-completion guard, voice calls, and message attachments. **Do not blindly re-run migrations already recorded in the project.** Apply `20261116224000_message_attachments.sql` once, after the existing chat migrations, before using file sharing. This repository change does not apply the migration to Supabase automatically.
+The selected Supabase project has its baseline, voice-call, and message-attachment migrations applied. The new retention migration and Edge Function below are repository-only and have not yet been applied or deployed. For a new project, apply the files in `supabase/migrations/` in filename order and deploy the `cleanup-message-attachments` Edge Function. The `20261116230000_message_attachment_retention.sql` migration adds the 30-day policy, creates a private Vault token, and schedules a daily `pg_cron` job through `pg_net`. It is configured for the selected project URL; update that URL if applying this migration to a different project. Do not re-run migrations already recorded in a project.
 
 ### Tables
 
@@ -84,6 +83,7 @@ The connected Supabase project already has the baseline schema and policies appl
 - Conversation creation is performed by `public.create_private_conversation(p_target_user_id uuid)`, a narrowly scoped `SECURITY DEFINER` RPC. It derives the caller from `auth.uid()`, canonicalizes the pair, relies on a unique constraint to prevent duplicate pairs, and inserts only those two members. Its `SECURITY DEFINER` status is intentional; the Supabase advisor reports it as a warning because authenticated users must be able to call the RPC. Review its implementation before changing grants.
 - The membership predicate was moved to the non-exposed `app_private` schema so clients cannot call the helper directly. The unused `public.rls_auto_enable()` event-trigger function has client execution revoked. The conversation RPC also rejects callers without a profile row, so the onboarding requirement is enforced at the database boundary.
 - Message files use the private `message-attachments` bucket. Storage policies allow uploads only under the sender's own folder in a conversation they belong to; reads are limited to conversation members, and deletes are limited to the uploader. The browser downloads through the authenticated Storage API and does not expose public file URLs.
+- The daily cleanup deletes old objects through the Storage API (not SQL deletes), then marks the attachment expired while retaining its message row, caption, and file details. The Edge Function accepts only the random token stored in Supabase Vault for the scheduled database job; it uses the project-managed service-role key server-side and never exposes it to the browser.
 - Avatar objects live under `avatars/<auth.uid()>/...`. The bucket is public for image rendering; upload/replace/delete are restricted to the owner's folder. Client validates image type and a 5 MB limit; Storage also enforces those bucket limits.
 
 ### Realtime
@@ -125,4 +125,5 @@ src/
   types/                Database and domain types
   utils/                Formatting helpers
 supabase/migrations/    SQL migration history
+supabase/functions/     Server-side Supabase Edge Functions
 ```

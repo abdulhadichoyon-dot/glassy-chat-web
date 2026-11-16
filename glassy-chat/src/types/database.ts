@@ -11,6 +11,7 @@ export type Message = {
   attachment_name: string | null
   attachment_mime_type: string | null
   attachment_size: number | null
+  attachment_expired_at: string | null
   created_at: string
   updated_at: string
 }
@@ -24,7 +25,7 @@ export interface Database {
       conversation_members: { Row: ConversationMember; Insert: Partial<ConversationMember>; Update: Partial<ConversationMember>; Relationships: [] }
       messages: {
         Row: Message
-        Insert: Pick<Message, 'conversation_id' | 'content'> & Partial<Pick<Message, 'id' | 'sender_id' | 'attachment_path' | 'attachment_name' | 'attachment_mime_type' | 'attachment_size' | 'created_at' | 'updated_at'>>
+        Insert: Pick<Message, 'conversation_id' | 'content'> & Partial<Pick<Message, 'id' | 'sender_id' | 'attachment_path' | 'attachment_name' | 'attachment_mime_type' | 'attachment_size' | 'attachment_expired_at' | 'created_at' | 'updated_at'>>
         Update: Partial<Pick<Message, 'content' | 'updated_at'>>
         Relationships: []
       }

@@ -9,15 +9,15 @@ import { formatFileSize, formatTime } from '../../utils/format'
 import type { Message, Profile } from '../../types'
 import { CallButton } from '../calls/CallOverlay'
 
-type AttachmentCardProps = { path: string; fileName: string; mimeType: string; size: number }
+type AttachmentCardProps = { path: string | null; fileName: string; mimeType: string; size: number; expired: boolean }
 
-function AttachmentCard({ path, fileName, mimeType, size }: AttachmentCardProps) {
+function AttachmentCard({ path, fileName, mimeType, size, expired }: AttachmentCardProps) {
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState('')
   const FileSymbol = mimeType.startsWith('image/') ? FileImage : FileText
 
   async function download() {
-    if (downloading) return
+    if (downloading || expired || !path) return
     setDownloading(true)
     setDownloadError('')
     try {
@@ -35,11 +35,14 @@ function AttachmentCard({ path, fileName, mimeType, size }: AttachmentCardProps)
       <span className="attachment-card-copy">
         <strong title={fileName}>{fileName}</strong>
         <span>{formatFileSize(size)}</span>
+        {expired && <span className="attachment-expired-label">File expired after 30 days</span>}
         {downloadError && <span className="attachment-download-error" role="alert">{downloadError}</span>}
       </span>
-      <button className="attachment-download" type="button" onClick={() => void download()} disabled={downloading} aria-label={`Download ${fileName}`}>
-        {downloading ? <LoaderCircle size={16} className="attachment-spinner" /> : <Download size={16} />}
-      </button>
+      {!expired && path && (
+        <button className="attachment-download" type="button" onClick={() => void download()} disabled={downloading} aria-label={`Download ${fileName}`}>
+          {downloading ? <LoaderCircle size={16} className="attachment-spinner" /> : <Download size={16} />}
+        </button>
+      )}
     </div>
   )
 }
@@ -172,6 +175,7 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
         attachment_name: null,
         attachment_mime_type: null,
         attachment_size: null,
+        attachment_expired_at: null,
         created_at: now,
         updated_at: now,
       }
@@ -251,12 +255,13 @@ export function ChatWindow({ conversationId, peer, onBack }: { conversationId: s
                 <div key={message.id} className={`message-row ${mine ? 'mine' : 'theirs'} ${grouped ? 'grouped' : ''}`}>
                   {showTime && <span className="message-time">{formatTime(message.created_at)}</span>}
                   <div className={`message-bubble ${mine ? 'mine' : 'theirs'}`}>
-                    {message.attachment_path && (
+                    {(message.attachment_path || message.attachment_expired_at) && message.attachment_name && (
                       <AttachmentCard
                         path={message.attachment_path}
-                        fileName={message.attachment_name ?? 'Shared file'}
+                        fileName={message.attachment_name}
                         mimeType={message.attachment_mime_type ?? 'application/octet-stream'}
                         size={message.attachment_size ?? 0}
+                        expired={Boolean(message.attachment_expired_at)}
                       />
                     )}
                     {message.content && (message.attachment_path ? <p className="message-caption">{message.content}</p> : message.content)}
