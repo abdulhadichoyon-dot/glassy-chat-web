@@ -1,0 +1,2 @@
+[functions.cleanup-message-attachments]
+verify_jwt = false
