@@ -38,7 +38,7 @@ body { min-height: 100vh; min-height: 100dvh; overflow: hidden; background: var(
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .58; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
 ::selection { color: #fff; background: rgba(184, 78, 101, .5); }
 
 /* Shared identity */
@@ -227,7 +227,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .attachment-card-copy > span { color: #acabb0; font-size: 9px; }
 .attachment-card-copy > .attachment-expired-label { color: var(--gold); }
 .attachment-card-copy .attachment-download-error { color: #f0aeb6; white-space: normal; }
-.attachment-download { color: #e9d8bd; }
+.attachment-card-copy > .attachment-download-ready { color: var(--gold); }
+.attachment-card-copy > .attachment-download-expired { color: #d4abb1; }
+.attachment-download { color: #e9d8bd; text-decoration: none; }
 .attachment-spinner { animation: attachment-spin .8s linear infinite; }
 @keyframes attachment-spin { to { transform: rotate(360deg); } }
 .message-caption { margin: 8px 3px 0; }
