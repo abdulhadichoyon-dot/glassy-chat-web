@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { ArrowLeft, Check, Download, FileImage, FileText, LoaderCircle, Paperclip, X } from 'lucide-react'
 import { getSupabaseClient, isSupabaseConfigured, supabaseConfigurationError } from '../../lib/supabase'
-import { downloadMessageAttachment, getMessages, markConversationRead, sendMessage, validateMessageAttachment } from '../../services/chat.service'
+import { createMessageAttachmentDownloadUrl, getMessages, markConversationRead, sendMessage, validateMessageAttachment } from '../../services/chat.service'
 import { useAuth } from '../auth/AuthProvider'
 import { Avatar } from '../../components/Avatar'
 import { formatFileSize, formatTime } from '../../utils/format'
@@ -13,15 +13,29 @@ type AttachmentCardProps = { path: string | null; fileName: string; mimeType: st
 
 function AttachmentCard({ path, fileName, mimeType, size, expired }: AttachmentCardProps) {
   const [downloading, setDownloading] = useState(false)
+  const [downloadUrl, setDownloadUrl] = useState('')
+  const [linkExpired, setLinkExpired] = useState(false)
   const [downloadError, setDownloadError] = useState('')
   const FileSymbol = mimeType.startsWith('image/') ? FileImage : FileText
+
+  useEffect(() => {
+    if (!downloadUrl) return
+    const timeout = window.setTimeout(() => {
+      setDownloadUrl('')
+      setLinkExpired(true)
+    }, 4 * 60 * 1000)
+    return () => window.clearTimeout(timeout)
+  }, [downloadUrl])
 
   async function download() {
     if (downloading || expired || !path) return
     setDownloading(true)
     setDownloadError('')
+    setDownloadUrl('')
+    setLinkExpired(false)
     try {
-      await downloadMessageAttachment(path, fileName)
+      const url = await createMessageAttachmentDownloadUrl(path, fileName)
+      setDownloadUrl(url)
     } catch (cause) {
       setDownloadError(cause instanceof Error ? cause.message : 'Could not download this file.')
     } finally {
@@ -36,12 +50,20 @@ function AttachmentCard({ path, fileName, mimeType, size, expired }: AttachmentC
         <strong title={fileName}>{fileName}</strong>
         <span>{formatFileSize(size)}</span>
         {expired && <span className="attachment-expired-label">File expired after 30 days</span>}
+        {downloadUrl && <span className="attachment-download-ready" role="status">Ready — tap the download icon to save.</span>}
+        {linkExpired && !downloadUrl && <span className="attachment-download-expired" role="status">Link expired. Prepare a new one.</span>}
         {downloadError && <span className="attachment-download-error" role="alert">{downloadError}</span>}
       </span>
       {!expired && path && (
-        <button className="attachment-download" type="button" onClick={() => void download()} disabled={downloading} aria-label={`Download ${fileName}`}>
-          {downloading ? <LoaderCircle size={16} className="attachment-spinner" /> : <Download size={16} />}
-        </button>
+        downloadUrl ? (
+          <a className="attachment-download" href={downloadUrl} target="_blank" rel="noopener noreferrer" aria-label={`Download ${fileName}`} title="Tap to download">
+            <Download size={16} />
+          </a>
+        ) : (
+          <button className="attachment-download" type="button" onClick={() => void download()} disabled={downloading} aria-label={`Prepare download of ${fileName}`} title="Prepare download">
+            {downloading ? <LoaderCircle size={16} className="attachment-spinner" /> : <Download size={16} />}
+          </button>
+        )
       )}
     </div>
   )

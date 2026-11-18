@@ -121,29 +121,13 @@ export async function sendMessage(conversationId: string, content: string, id: s
   return data as Message
 }
 
-export async function downloadMessageAttachment(path: string, fileName: string) {
-  // Open the tab synchronously inside the user's click, before network work can
-  // consume transient browser activation and cause the eventual download to fail.
-  const downloadWindow = window.open('', '_blank')
-  if (!downloadWindow) {
-    throw new Error('Your browser blocked the download window. Allow pop-ups for this site and try again.')
-  }
-  downloadWindow.opener = null
-
+export async function createMessageAttachmentDownloadUrl(path: string, fileName: string) {
   const safeFileName = fileName.replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim() || 'shared-file'
-  try {
-    const { data, error } = await getSupabaseClient().storage
-      .from(MESSAGE_ATTACHMENT_BUCKET)
-      .createSignedUrl(path, 60, { download: encodeURIComponent(safeFileName) })
-    if (error) throw error
-    if (downloadWindow.closed) return
-    // Storage authorizes the current user before issuing this short-lived URL;
-    // server-side download mode also avoids buffering the file in the browser.
-    downloadWindow.location.replace(data.signedUrl)
-  } catch (cause) {
-    downloadWindow.close()
-    throw cause
-  }
+  const { data, error } = await getSupabaseClient().storage
+    .from(MESSAGE_ATTACHMENT_BUCKET)
+    .createSignedUrl(path, 5 * 60, { download: encodeURIComponent(safeFileName) })
+  if (error) throw error
+  return data.signedUrl
 }
 
 export async function markConversationRead(conversationId: string, userId: string) {
