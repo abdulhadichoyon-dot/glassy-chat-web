@@ -36,10 +36,12 @@ export async function saveProfile(userId: string, username: string, displayName:
 }
 export async function searchProfiles(query: string, currentUserId: string) {
   const supabase = getSupabaseClient()
-  const term = query.trim().replace(/[,%()]/g, '')
+  const term = query.trim().replace(/^@+/, '').replace(/[,%()]/g, '')
   if (term.length < 2) return []
+  // Escape ILIKE metacharacters so user input cannot broaden the query.
+  const escapedTerm = term.replace(/[\\%_*]/g, (character) => `\\${character}`)
   const { data, error } = await supabase.from('profiles').select('*').neq('id', currentUserId)
-    .or(`username.ilike.%${term}%,display_name.ilike.%${term}%`).order('username').limit(20)
+    .or(`username.ilike.%${escapedTerm}%,display_name.ilike.%${escapedTerm}%`).order('username').limit(20)
   if (error) throw error
   return (data ?? []) as Profile[]
 }
@@ -65,6 +67,10 @@ export async function uploadAvatar(userId: string, file: File) {
   if (uploadError) throw uploadError
   const { data } = supabase.storage.from('avatars').getPublicUrl(path)
   const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', userId)
-  if (updateError) throw updateError
+  if (updateError) {
+    const { error: cleanupError } = await supabase.storage.from('avatars').remove([path])
+    if (cleanupError) console.error('Could not remove unreferenced avatar upload:', cleanupError.message)
+    throw updateError
+  }
   return data.publicUrl
 }

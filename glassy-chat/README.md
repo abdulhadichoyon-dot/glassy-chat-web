@@ -71,7 +71,7 @@ The selected Supabase project has its baseline, voice-call, and message-attachme
 - `conversations`: private pair, with canonical `user_low` / `user_high` and a unique pair constraint.
 - `conversation_members`: membership and `last_read_at` cursor.
 - `messages`: message body, sender, conversation and timestamps, plus optional one-file attachment metadata.
-- `voice_calls`: authoritative one-to-one voice call lifecycle and duration records. Apply `supabase/migrations/20261109003000_voice_calls.sql` after the existing migrations.
+- `voice_calls`: authoritative one-to-one voice call lifecycle and duration records. Apply `supabase/migrations/20261109051727_voice_calls.sql` after the existing migrations.
 
 ### Security model
 

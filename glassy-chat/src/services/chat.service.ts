@@ -72,9 +72,9 @@ export async function startPrivateConversation(targetUserId: string) {
 
 export async function getMessages(conversationId: string) {
   const supabase = getSupabaseClient()
-  const { data, error } = await supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: true }).limit(100)
+  const { data, error } = await supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
   if (error) throw error
-  return (data ?? []) as Message[]
+  return ((data ?? []) as Message[]).reverse()
 }
 
 export async function sendMessage(conversationId: string, content: string, id: string, file?: File) {

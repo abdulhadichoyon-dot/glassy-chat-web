@@ -273,6 +273,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
   }, [user?.id, activeCall, wireCall])
 
+  useEffect(() => {
+    if (!user && activeCall) void cleanup('ended', activeCall)
+  }, [user, activeCall, cleanup])
+
   useEffect(() => () => {
     engineRef.current?.stop()
     if (channelRef.current) void getSupabaseClient().removeChannel(channelRef.current)

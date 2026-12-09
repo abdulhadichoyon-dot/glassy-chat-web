@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Command, MessageCircle, Search, Settings2, Wifi, WifiOff } from 'lucide-react'
 import { Avatar } from '../../components/Avatar'
 import { useAuth } from '../auth/AuthProvider'
@@ -22,17 +22,21 @@ export function ChatDashboard() {
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(false)
   const [starting, setStarting] = useState(false)
+  const refreshSequence = useRef(0)
 
   const refresh = useCallback(async () => {
     if (!user) return
+    const sequence = ++refreshSequence.current
     try {
       const rows = await listChats(user.id)
+      if (sequence !== refreshSequence.current) return
       setChats(rows)
       setError('')
     } catch (cause) {
+      if (sequence !== refreshSequence.current) return
       setError(cause instanceof Error ? cause.message : 'Could not load conversations.')
     } finally {
-      setLoading(false)
+      if (sequence === refreshSequence.current) setLoading(false)
     }
   }, [user?.id])
 
